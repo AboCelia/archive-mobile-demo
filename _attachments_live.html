@@ -1,0 +1,63 @@
+{# قايمة مرفقات حيّة: بترفع في مكانها وبتحطّ الملف الجديد في القايمة على طول #}
+<div class="card" id="live-attach-{{ owner }}-{{ owner_id }}">
+  <h2 style="margin-top:0">المرفقات</h2>
+  {% if can_edit %}
+  <form class="toolbar live-attach-form" style="margin:0" data-owner="{{ owner }}"
+        data-owner-id="{{ owner_id }}" enctype="multipart/form-data">
+    <div class="field" style="flex:1"><label>أضف مرفق</label>
+      <input type="file" name="file" multiple></div>
+    <button class="btn small" type="submit">ارفع</button>
+    <span class="muted live-attach-status"></span>
+  </form>
+  {% endif %}
+  <ul class="live-attach-list" style="margin:10px 0 0; padding-inline-start:18px">
+    {% for item in files %}
+      <li><a href="{{ url_for('employees.download_file', file_id=item.id) }}">{{ item.original_name }}</a>
+        <span class="muted">— {{ item.kind_label }} · {{ item.size_text }}</span></li>
+    {% else %}
+      <li class="muted">مفيش مرفقات لسه.</li>
+    {% endfor %}
+  </ul>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('live-attach-{{ owner }}-{{ owner_id }}');
+  if (!root) { return; }
+  var form = root.querySelector('.live-attach-form');
+  if (!form) { return; }
+  var input = form.querySelector('input[type=file]');
+  var list = root.querySelector('.live-attach-list');
+  var status = root.querySelector('.live-attach-status');
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!input.files.length) { return; }
+    status.textContent = 'بيرفع…';
+    var data = new FormData();
+    for (var i = 0; i < input.files.length; i++) { data.append('file', input.files[i]); }
+    fetch('/attachments/' + form.dataset.owner + '/' + form.dataset.ownerId,
+          {method: 'POST', body: data})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        if (!payload.ok) { status.textContent = payload.error || 'ما اترفعش'; return; }
+        list.innerHTML = '';
+        payload.files.forEach(function (file) {
+          var li = document.createElement('li');
+          var link = document.createElement('a');
+          link.href = file.url; link.textContent = file.name;
+          li.appendChild(link);
+          var note = document.createElement('span');
+          note.className = 'muted';
+          note.textContent = ' — ' + file.kind + ' · ' + file.size;
+          li.appendChild(note);
+          list.appendChild(li);
+        });
+        if (!payload.files.length) {
+          list.innerHTML = '<li class="muted">مفيش مرفقات لسه.</li>';
+        }
+        input.value = '';
+        status.textContent = 'اترفع وظهر في القايمة';
+      })
+      .catch(function () { status.textContent = 'حصلت مشكلة في الرفع'; });
+  });
+})();
+</script>
