@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}مراجعة المتغيرات الشهرية{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('comparisons.index') }}">المقارنات (التجميعي / التفريغي / أي ملفين)</a>
+</div>
+<h1>مراجعة المتغيرات الشهرية</h1>
+<div class="notice">
+  <strong>اللي بيتقارن هنا:</strong> البيان اليومي (التفصيل) مقابل الملف التجميعي الشهري للنظام الآخر.
+  <br>
+  مبني على الاستعلام الأصلي الذي يبني <code>differences_report</code>: يقارن قيم الملف المحسوبة من
+  البيان اليومي بقيم الملف التجميعي المستورد. كل فرق = (البيان اليومي) − (الملف التجميعي)، والأعمدة التي مصدرها
+  النظام الآخر فقط (الانصراف والتأخير والجزاءات ومرضي غير معتمد) تُنقل كما هي إن كانت أكبر من صفر.
+  <br><strong>لا تُحسب أي مبالغ جزاءات هنا:</strong> قيمها تأتي من الملف التجميعي كما هي.
+  التخطيط جديد وليس نسخة من تخطيط Access.
+</div>
+
+{% if can_edit %}
+<div class="card">
+  <h2 style="margin-top:0">استيراد الملف التجميعي</h2>
+  <form method="post" action="{{ url_for('differences.import_new') }}" enctype="multipart/form-data" class="toolbar">
+    <div class="field" style="flex:2">
+      <label>ملف Excel التجميعي (رقم اداء، اعتيادي، عارضة، مرضي، ...، الاجمالي)</label>
+      <input type="file" name="file" accept=".xlsx" required>
+    </div>
+    <div class="field"><label>اسم الدفعة</label>
+      <input type="text" name="name" placeholder="مثال: الملف التجميعي — نوفمبر ٢٠٢٦"></div>
+    <button class="btn">استيراد</button>
+  </form>
+</div>
+{% endif %}
+
+
+<div class="card">
+  <h2 style="margin-top:0">حفظ الشهر بعد المراجعة</h2>
+  {% if saved %}
+    <p><strong>شهر {{ month }} محفوظ بالفعل</strong> — الإصدار {{ saved.version }}،
+      بتاريخ {{ saved.saved_at|day }}، بواسطة {{ saved.saved_by }}،
+      وفيه {{ saved.employees }} موظف و{{ saved.code_days }} كود يوم.
+      <a class="btn ghost" href="{{ url_for('months.view', snapshot_id=saved.id) }}">افتح اللقطة المحفوظة</a></p>
+  {% else %}
+    <p class="muted">شهر {{ month }} لسه ما اتحفظش. بعد ما تراجع الأرقام وتوافق عليها، احفظه — اللقطة بتتخزن
+      زي ما هي ومبتتغيّرش لو البيانات اتغيرت بعد كده.</p>
+  {% endif %}
+  {% if can_modify %}
+  <form method="post" action="{{ url_for('months.save') }}" class="toolbar">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <div class="field"><label>الشهر</label><input type="month" name="month" value="{{ month }}"></div>
+    <div class="field" style="flex:1"><label>ملاحظة (اختياري)</label><input type="text" name="title" placeholder="اعتماد مراجعة الشهر"></div>
+    <button class="btn gold">حفظ بالشهر</button>
+    <a class="btn ghost" href="{{ url_for('months.index') }}">الشهور المحفوظة</a>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>البيان اليومي</label>
+      <select name="batch">
+        <option value="" {{ 'selected' if not batch_id }}>— اختر البيان —</option>
+        {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if b.id|string == batch_id|string }}>{{ b.title }} — {{ b.period }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>الملف التجميعي</label>
+      <select name="new_batch">
+        <option value="" {{ 'selected' if not new_batch }}>— اختر الملف التجميعي —</option>
+        {% for b in new_batches %}<option value="{{ b.batch_id }}" {{ 'selected' if b.batch_id == new_batch }}>{{ b.name or b.batch_id }} ({{ b.c|ar }} صفًا)</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>العرض</label>
+      <label style="font-weight:400"><input type="checkbox" name="errors" value="1"
+        {{ 'checked' if errors_only }}
+        onchange="this.form.all.value = this.checked ? '' : '1'; this.form.submit()">
+        اللي فيه فروق بس</label>
+      <input type="hidden" name="all" value="{{ '' if errors_only else '1' }}">
+    </div>
+    <button class="btn">عرض</button>
+    {% if chosen %}
+    <a class="btn ghost" href="?batch={{ batch_id }}&new_batch={{ new_batch }}{{ '' if errors_only else '&all=1' }}{{ '' if show_detail else '&detail=1' }}">{{ 'اخفِ التفصيل' if show_detail else 'اعرض التفصيل' }}</a>
+    {% endif %}
+    <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+    {% if can_edit and rows %}
+    <a class="btn ghost" href="{{ url_for('differences.export', fmt='xlsx', batch=batch_id, new_batch=new_batch, all=('' if errors_only else '1')) }}">Excel</a>
+    <a class="btn ghost" href="{{ url_for('differences.export', fmt='pdf', batch=batch_id, new_batch=new_batch, all=('' if errors_only else '1')) }}">PDF</a>
+    {% endif %}
+  </form>
+  {% if overlap.warn %}
+  <div class="card" style="border-right:5px solid #b3261e; background:#fdf3f2">
+    <p style="margin:0; color:#b3261e"><b>الدفعتين مش لنفس الموظفين</b> — الأكواد المشتركة
+      {{ overlap.common|ar }} من {{ [overlap.batch_codes, overlap.new_codes]|max|ar }}
+      (أكواد البيان اليومي {{ overlap.batch_codes|ar }} · أكواد الملف التجميعي {{ overlap.new_codes|ar }}).
+      راجع اختيارك — المقارنة كده بين موظفين مختلفين.</p>
+  </div>
+  {% endif %}
+  <p class="muted">عدد الموظفين: {{ total }} — منهم {{ with_errors }} بحقول فيها فروق{% if chosen %}،
+    ومنهم <b>{{ overlap.common|ar }}</b> موجودين في الدفعتين{% endif %}.
+    {% if errors_only and all_total and all_total != total %} (معروض {{ total }} من {{ all_total }} —
+    <a href="?batch={{ batch_id }}&new_batch={{ new_batch }}&all=1">اعرض الكل</a>){% endif %}</p>
+</div>
+
+{% if not chosen %}
+<div class="card"><p class="muted" style="margin:0">اختر البيان اليومي والملف التجميعي لعرض الفروق — الشاشة
+  ما بتحسبش حاجة قبل الاختيار، فبتفتح على طول.</p></div>
+{% elif rows %}
+<div class="table-wrap">
+<table>
+  <thead><tr>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}
+    {% if show_detail %}{% for key, label in detail_columns %}<th class="muted">{{ label }}</th>{% endfor %}{% endif %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% for key, label in columns %}
+        {% if key in ('employee_code','regular','casual','sick','rest','holiday','injury','overtime','meals','categories','transport','drinks','permits','minutes_diff','hours','absence','checkout_hours','checkout_count','late_hours','late_count','absence_penalty','checkout_penalty','late_penalty','total_penalty','unapproved_sick','hours_after_45') %}
+          <td class="ltr">{{ row[key]|num if row[key] is not none else '' }}</td>
+        {% else %}<td>{{ row[key]|num if row[key] is not none else '' }}</td>{% endif %}
+      {% endfor %}
+      {% if show_detail %}{% for key, label in detail_columns %}
+        <td class="muted">{{ row[key]|num if row[key] is not none else '' }}</td>{% endfor %}{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card"><p class="muted">مفيش صفوف مطابقة للفلتر ده.</p></div>
+{% endif %}
+{% if chosen and pages and pages > 1 %}
+<div class="card">
+  <p class="muted" style="margin:0">صفحة {{ page|ar }} من {{ pages|ar }} — {{ total|ar }} صف.
+    {% if page > 1 %}<a class="btn small ghost" href="?batch={{ batch_id }}&new_batch={{ new_batch }}&all={{ '' if errors_only else '1' }}&page={{ page - 1 }}">السابق</a>{% endif %}
+    {% if page < pages %}<a class="btn small ghost" href="?batch={{ batch_id }}&new_batch={{ new_batch }}&all={{ '' if errors_only else '1' }}&page={{ page + 1 }}">التالي</a>{% endif %}
+  </p>
+</div>
+{% endif %}
+{% endblock %}

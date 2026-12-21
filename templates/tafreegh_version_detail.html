@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}نسخة تفريغي {{ info.id }}{% endblock %}
+{% block content %}
+<h1>نسخة تفريغي رقم {{ info.id }} — شهر <span class="ltr">{{ info.work_month }}</span></h1>
+<div class="card">
+  <p class="muted">وقت الاستيراد <span class="ltr">{{ info.imported_at|day|ltr }}</span>
+    · الملف {{ info.file_name }} · الصفوف {{ info.rows }} · الموظفون {{ employees }}
+    · موقوفون {{ info.held }} · مشاكل {{ info.problems }}
+    {% if codes and codes.c %}· أكواد أيام {{ codes.c }}
+      {%- if codes.unknown %} (منها {{ codes.unknown }} فيها «؟»){% endif %}{% endif %}</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>البند</th><th>عدد القيم</th><th>الإجمالي</th></tr></thead>
+      <tbody>
+      {% for row in totals %}
+        <tr><td>{{ row.kind }}</td><td>{{ row.c }}</td><td>{{ '%.2f'|format(row.s or 0) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if held %}
+<div class="card">
+  <h2 style="margin-top:0">موقوفون للمراجعة ({{ held|length }})</h2>
+  <div class="table-wrap" style="max-height:40vh">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for row in held %}
+        <tr><td class="ltr">{{ row.employee_code }}</td><td>{{ row.employee_name }}</td>
+            <td>{{ row.hold_reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<div class="card">
+  <h2 style="margin-top:0">قارن هذه النسخة بغيرها</h2>
+  <form method="get" action="{{ url_for('statement.tafreegh_compare') }}" class="toolbar">
+    <div class="field"><label>قديم</label>
+      <select name="old"><option value="{{ info.id }}" selected>{{ info.id }} — {{ info.work_month }}</option></select></div>
+    <div class="field"><label>جديد</label>
+      <select name="new">
+        {% for row in others %}<option value="{{ row.id }}">{{ row.id }} — {{ row.work_month }}</option>{% endfor %}
+      </select></div>
+    <button class="btn">اعرض الفرق</button>
+  </form>
+  <a class="btn ghost" href="{{ url_for('statement.tafreegh_versions') }}">كل النسخ</a>
+</div>
+{% endblock %}

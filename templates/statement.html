@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}البيان اليومي<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.querySelector('form[action*="review-two"]');
+  if (!form) { return; }
+  form.addEventListener('submit', function () {
+    var b = document.getElementById('two-btn');
+    if (b) { b.disabled = true; b.textContent = 'جارٍ القراءة والمراجعة… لا تقفل الصفحة'; }
+  });
+});
+</script>
+{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('statement.tafreegh_import') }}">استيراد التفريغي</a>
+  <a class="btn ghost" href="{{ url_for('statement.tafreegh_versions') }}">نسخ التفريغي المحفوظة</a>
+  <a class="btn ghost" href="{{ url_for('statement.tafreegh_compare') }}">طباعة الفرق (تفريغي)</a>
+</div>
+<h1>البيان اليومي — مراجعة الحضور</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">مراجعة البيان اليومي — الملفان مع بعض</h2>
+  <form method="post" action="{{ url_for('statement.review_two') }}" enctype="multipart/form-data" class="toolbar">
+    <div class="field" style="flex:1"><label>البيان اليومي (Excel)</label>
+      <input type="file" name="daily_file" accept=".xlsx" required></div>
+    <div class="field" style="flex:1"><label>التفريغي (Excel)</label>
+      <input type="file" name="tafreegh_file" accept=".xlsx" required></div>
+    <div class="field"><label>شهر التفريغي</label><input type="month" name="work_month"></div>
+    <button class="btn" id="two-btn">اقرأ الملفين وابدأ المراجعة</button>
+    <p class="muted" style="margin:6px 0 0">الاستيراد بياخد <b>دقيقة–تلاتة</b> للبيان الشهري (٢٦ ألف صف) —
+      لا تقفل الصفحة ولا الشباك الأسود لحد ما تظهر الدفعة في «البيانات المستوردة».</p>
+  </form>
+  <p class="muted" style="margin:6px 0 0">التفريغي مافيهوش تاريخ — حدد الشهر هنا.</p>
+</div>
+
+
+<div class="card">
+  <h2 style="margin-top:0">استيراد بيان جديد</h2>
+  <p class="muted">الاستيراد بياخد <b>دقيقة–تلاتة</b> للبيان الشهري — البرنامج شغال، سيبه لحد ما تظهر الدفعة.</p>
+  {% if can_edit %}<p class="muted">الاستيراد بقى في مكان واحد: <a href="{{ url_for('import_center.index') }}">شاشة الاستيراد</a>.</p>{% endif %}
+  <p class="muted">المراجعة بنفس قواعد «استعلام2» — الثوابت من إعدادات النظام.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">البيانات المستوردة</h2>
+  {% if batches %}
+  <table>
+    <thead><tr><th>العنوان</th><th>الفترة</th><th>الملف</th><th>الصفوف</th><th>فيها أخطاء</th>
+      <th>تاريخ الاستيراد</th><th></th></tr></thead>
+    <tbody>
+    {% for b in batches %}
+      <tr>
+        <td><a href="{{ url_for('statement.batch', batch_id=b.id) }}">{{ b.title }}</a>
+          {% if b.approved %}<span class="badge ok" style="font-size:11px">معتمد</span>
+            <div class="muted" style="font-size:11px">{{ b.approved_by }} — {{ b.approved_at|day }}</div>{% endif %}</td>
+        <td>{{ b.period }}</td><td class="muted">{{ b.source_name }}</td>
+        <td>{{ b.rows_count }}</td><td>{{ b.with_errors }}</td><td>{{ b.created_at|day }}</td>
+        <td>
+          {% if can_edit %}
+          {% if b.approved %}
+          <form method="post" action="{{ url_for('statement.unapprove', batch_id=b.id) }}"
+                style="display:inline" onsubmit="return confirm('إلغاء اعتماد البيان؟');">
+            <button class="btn small grey">إلغاء الاعتماد</button>
+          </form>
+          {% else %}
+          <a class="btn small" href="{{ url_for('statement.batch', batch_id=b.id) }}">اعتماد</a>
+          {% endif %}
+          <a class="btn small ghost" href="{{ url_for('statement.export_xlsx', batch_id=b.id) }}">Excel</a>
+          <a class="btn small ghost" href="{{ url_for('statement.export_summary', batch_id=b.id) }}">ملخص</a>
+          <form method="post" action="{{ url_for('statement.delete_batch', batch_id=b.id) }}"
+                style="display:inline" onsubmit="return confirm('حذف البيان؟');">
+            <button class="btn small red">حذف</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">لم يتم استيراد أي بيان بعد.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">ما تحسبه المراجعة</h2>
+  <ul class="muted">
+    <li>وقت الحضور والانصراف المعتمد من سجل الحضور، مع تعديل بداية العمل لموقع «إداري» وللأحد للمسيحيين، وخصم الساعات الخاصة من الانصراف.</li>
+    <li>16 علامة خطأ منقولة من الاستعلام الأصلي، كل علامة تظهر باسمها في عمود «الأخطاء»
+      (وفي تبويب «مراجعة على التفريغي» الافتراضي يعرض اللي فيها خطأ بس).</li>
+    <li>تأخير بالدقائق، وتصاريح × 120 دقيقة، وحد شهري 240 دقيقة لكل موظف.</li>
+    <li>الملخص يعرض تجاوز الحد لكل موظف، والتفصيل يعرض الصفوف يومًا بيوم مع فلتر «التي فيها
+      أخطاء فقط» (الافتراضي في تفصيل الصفوف: كل الصفوف).</li>
+  </ul>
+  <p class="muted">القواعد التي تعتمد على تاريخ (10:00 / 10:30 / يوم مستثنى) ظاهرة في إعدادات النظام وليست مخفية في الكود.</p>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.querySelector('form[action*="review-two"]');
+  if (!form) { return; }
+  form.addEventListener('submit', function () {
+    var b = document.getElementById('two-btn');
+    if (b) { b.disabled = true; b.textContent = 'جارٍ القراءة والمراجعة… لا تقفل الصفحة'; }
+  });
+});
+</script>
+{% endblock %}

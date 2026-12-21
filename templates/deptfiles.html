@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}مرفقات قسم في فترة{% endblock %}
+{% block content %}
+<h1>مرفقات نوع حالة في فترة</h1>
+<p class="muted">
+  اختار نوع الحالة والفترة، هيظهرلك عدد الملفات وحجمها قبل التحميل. الملف المضغوط فيه فولدر باسم نوع الحالة،
+  وجوّاه فولدر لكل موظف برقم أدائه. التصدير يغطي مرفقات المعاملات؛ القرارات ليس فيها عمود نوع حالة في ملفك.
+</p>
+
+<div class="card">
+  <form method="post" class="toolbar">
+    <div class="field" style="min-width:280px">
+      <label>نوع الحالة</label>
+      <select name="case_type" required>
+        <option value="">— اختر نوع الحالة —</option>
+        {% for c in cases %}
+        <option value="{{ c.name }}" {{ 'selected' if case_type == c.name }}>{{ c.name }} ({{ c.count }})</option>
+        {% endfor %}
+        {% if blank_records %}
+        <option value="{{ blank_case }}" {{ 'selected' if case_type == blank_case }}>— بدون نوع حالة — ({{ blank_records }})</option>
+        {% endif %}
+      </select>
+    </div>
+    <div class="field"><label>من تاريخ</label><input type="text" data-date name="start" value="{{ start|day }}"></div>
+    <div class="field"><label>إلى تاريخ</label><input type="text" data-date name="end" value="{{ end|day }}"></div>
+    <div class="field" style="min-width:220px">
+      <label>الفترة على أساس</label>
+      <select name="basis">
+        {% for key, label in bases.items() %}
+        <option value="{{ key }}" {{ 'selected' if basis == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn">معاينة</button>
+    <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+  </form>
+  {% if not cases %}
+  <p class="muted">مفيش معاملات مسجلة بأنواع حالات بعد. سجّل معاملات الأول أو استورد بياناتك.</p>
+  {% endif %}
+</div>
+
+{% if plan %}
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ plan.files|ar }}</div><div class="lbl">ملف</div></div>
+    <div class="stat"><div class="num">{{ plan.size_text|ar }}</div><div class="lbl">الحجم قبل الضغط</div></div>
+    <div class="stat"><div class="num">{{ plan.employees|length|ar }}</div><div class="lbl">موظف له مرفقات</div></div>
+    <div class="stat"><div class="num">{{ plan.missing|ar }}</div><div class="lbl">ملف مفقود على القرص</div></div>
+    <div class="stat"><div class="num">{{ plan.records_without_file|ar }}</div><div class="lbl">سجل بلا مرفق</div></div>
+  </div>
+  <p class="muted" style="margin-top:12px">
+    نوع الحالة: {{ 'بدون نوع حالة' if plan.case_type == blank_case else plan.case_type }} — الفترة: {{ plan.start or 'البداية' }} إلى {{ plan.end or 'النهاية' }}
+    — الأساس: {{ bases[plan.basis] }}
+    {% if plan.missing %} — {{ plan.missing }} ملف مش موجود على القرص وهيتخطى، والتصدير هيكمل.{% endif %}
+  </p>
+  <form method="post" action="{{ url_for('deptfiles.download') }}">
+    <input type="hidden" name="case_type" value="{{ case_type }}">
+    <input type="hidden" name="start" value="{{ start }}">
+    <input type="hidden" name="end" value="{{ end }}">
+    <input type="hidden" name="basis" value="{{ basis }}">
+    <button class="btn gold">تحميل الملف المضغوط</button>
+  </form>
+
+  <div class="table-wrap" style="margin-top:14px">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>عدد الملفات</th><th>مفقود</th></tr></thead>
+      <tbody>
+      {% for e in plan.employees %}
+        <tr>
+          <td>{{ e.code }}</td><td>{{ e.name }}</td>
+          <td>{{ e.files|selectattr('path')|list|length }}</td>
+          <td>{{ e.missing or '' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">مفيش مرفقات في الفترة دي.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

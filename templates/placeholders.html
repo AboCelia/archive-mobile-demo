@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}السجلات البديلة{% endblock %}
+{% block content %}
+<h1>سجلات بديلة (مش موظفين حقيقيين)</h1>
+
+<div class="notice">
+  السجل البديل بيفضل في النظام وبياناته المرتبطة بتفضل شغالة، لكنه بيتشال من عدّ الموظفين
+  والترقيات والمواعيد القريبة والتقارير افتراضيًا. البرنامج مش بيعلّم حد من نفسه:
+  القائمة تحت «مرشحون» بترتيب الأسباب، وأنت اللي تختار.
+</div>
+
+{% if items %}
+<div class="card">
+  <h2 style="margin-top:0">مرشحون ({{ items|length }}) — بالأسباب</h2>
+  <form method="post" action="{{ url_for('employees.set_placeholder') }}">
+    <input type="hidden" name="value" value="1">
+    <input type="hidden" name="next" value="{{ url_for('employees.placeholders') }}">
+    <div class="table-wrap" style="max-height:60vh">
+      <table>
+        <thead><tr><th>تحديد</th><th>رقم الأداء</th><th>الاسم</th><th>الوظيفة</th>
+                   <th>الأسباب</th></tr></thead>
+        <tbody>
+        {% for item in items %}
+          <tr>
+            <td><input type="checkbox" name="ids" value="{{ item.row.id }}"></td>
+            <td class="ltr">{{ item.row.code or '—' }}</td>
+            <td>{{ item.row.name }}</td>
+            <td>{{ item.row.job_title or '—' }}</td>
+            <td>{{ item.reasons|join(' · ') }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="toolbar"><button class="btn">علّم المحددين كسجلات بديلة</button></div>
+  </form>
+</div>
+{% else %}
+<div class="card"><p class="muted">مفيش سجلات شكلها بديل في ملف الموظفين الحالي.</p></div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">معلّمون كسجلات بديلة ({{ flagged|length }})</h2>
+  {% if flagged %}
+  <form method="post" action="{{ url_for('employees.set_placeholder') }}">
+    <input type="hidden" name="value" value="0">
+    <input type="hidden" name="next" value="{{ url_for('employees.placeholders') }}">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>تحديد</th><th>رقم الأداء</th><th>الاسم</th><th>الوظيفة</th></tr></thead>
+        <tbody>
+        {% for row in flagged %}
+          <tr><td><input type="checkbox" name="ids" value="{{ row.id }}"></td>
+              <td class="ltr">{{ row.code or '—' }}</td><td>{{ row.name }}</td>
+              <td>{{ row.job_title or '—' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="toolbar"><button class="btn ghost">إلغاء تعليم المحددين</button></div>
+  </form>
+  {% else %}
+  <p class="muted">مفيش سجل معلّم كبديل لحد الآن.</p>
+  {% endif %}
+</div>
+{% endblock %}

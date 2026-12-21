@@ -1,0 +1,379 @@
+{% extends "base.html" %}
+{% block title %}إعدادات النظام{% endblock %}
+{% block content %}
+<div class="card">
+  <h2 style="margin-top:0">خط الطباعة (PDF)</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="report_font">
+    <div class="field"><label>الخط</label>
+      <select name="report_font">
+        {% for name in font_choices %}
+          <option value="{{ name }}" {{ 'selected' if name == report_font_value }}>{{ name }}</option>
+        {% endfor %}
+        <option value="naskh" {{ 'selected' if report_font_value == 'naskh' }}>naskh — Noto Naskh Arabic (الافتراضي)</option>
+        <option value="amiri" {{ 'selected' if report_font_value == 'amiri' }}>amiri — Amiri</option>
+        <option value="dejavu" {{ 'selected' if report_font_value == 'dejavu' }}>dejavu — DejaVu Sans</option>
+      </select>
+    </div>
+    <div class="field"><label>أو اسم ملف خط في مجلد fonts</label>
+      <input type="text" name="report_font" value="{{ report_font_value }}" dir="ltr" placeholder="Amiri-Regular.ttf"></div>
+    <button class="btn">حفظ</button>
+  </form>
+  <p class="muted">المستخدم دلوقتي: {{ report_font_family }}. لو حطيت ملف خط جديد في مجلد fonts
+    وسمّيته هنا، الطباعة بتستخدمه على طول — من غير إعادة تشغيل. لو الملف مش موجود بنرجع للافتراضي.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">ترتيب المناطق في طباعة السركي</h2>
+  <p style="margin:6px 0"><strong>الترتيب الحالي: أبجدي.</strong>
+    المنطقة أبجديًا، وجوّه كل منطقة رقم الأداء من الأصغر للأكبر (ترتيب رقمي: 999 قبل 1000).</p>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="sarky_region_order">
+    <button class="btn ghost">رجّع الترتيب الأبجدي</button>
+  </form>
+  <p class="muted">الترتيب اليدوي القديم (المحلة الكبرى، زفتى، شرق طنطا، غرب طنطا) اتلغى،
+    والزرار ده بيمسح أي ترتيب قديم محفوظ لو لسه موجود من نسخة أقدم.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">أقصى حجم للملف المرفوع</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="upload_limit">
+    <div class="field"><label>الحد بالميجا</label>
+      <input type="number" name="max_upload_mb" min="1" max="4096" value="{{ upload_limit_mb }}" dir="ltr"></div>
+    <button class="btn">حفظ</button>
+    <span class="muted">الحالي: {{ upload_limit_mb }} ميجا. الافتراضي 512 ميجا — كافي لملفات Excel الكبيرة.</span>
+  </form>
+  <p class="muted">لو ملف عدّى الحد، الرسالة بتقول حجمه والحد الحالي والمكان اللي تغيّره من هنا.</p>
+</div>
+
+<h1>إعدادات النظام</h1>
+
+{% if message %}
+<div class="flash {{ message[0] }}">{{ message[1] }}</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">مكان قاعدة البيانات</h2>
+  <p>قاعدة البيانات محفوظة على هذا الجهاز في الملف <code>data/archive.db</code> داخل مجلد البرنامج.
+     المرفقات والصور في مجلد <code>data/files</code>. لا يتم رفع أي شيء إلى الإنترنت تلقائيًا.</p>
+  <p class="muted">لو هتستخدم البرنامج على أكثر من جهاز في نفس الوقت، الأفضل قاعدة بيانات مركزية (على جهاز واحد
+     والباقي يتصل بها) بدل نسخة منفصلة على كل جهاز.</p>
+  <a class="btn gold" href="{{ url_for('backup') }}">تنزيل نسخة احتياطية (قاعدة البيانات + المرفقات)</a>
+  {% if can_modify %}
+  <form method="post" style="display:inline"
+        onsubmit="return confirm('تبدأ قاعدة بيانات جديدة نضيفة؟ القديمة هتتحفظ باسم فيه التاريخ في نفس المجلد (مش هتتحذف)، وحسابات المستخدمين هتتنقل زي ما هي.');">
+    <input type="hidden" name="action" value="new_database">
+    <button class="btn ghost">بدء قاعدة بيانات جديدة (القديمة تتحفظ)</button>
+  </form>
+  {% endif %}
+  <a class="btn ghost" href="{{ url_for('cleanup.index') }}">تنظيف قاعدة البيانات (أنواع متغيرات + تكرار أقسام)</a>
+  <a class="btn ghost" href="{{ url_for('open_attachments_root') }}">افتح مجلد المرفقات الرئيسي</a>
+  <a class="btn ghost" href="{{ url_for('database_health') }}">حالة قاعدة البيانات (تشخيص القفل)</a>
+  <p class="muted" style="margin-bottom:0">الزرار ده بيفتح مجلد المرفقات على الجهاز اللي شغّال عليه البرنامج.
+    لو النظام مش ويندوز، بيظهر المسار نصًا في رسالة عشان تنسخه.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">طريقة حساب السنوات في الترقيات</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="promo_mode">
+    <div class="field" style="min-width:340px">
+      <label>الوضع</label>
+      <select name="full_years">
+        <option value="0" {{ 'selected' if not full_years }}>مطابقة Access (فرق السنوات الميلادية) — الافتراضي</option>
+        <option value="1" {{ 'selected' if full_years }}>السنوات الكاملة (أدق)</option>
+      </select>
+    </div>
+    <button class="btn">حفظ</button>
+  </form>
+  <p class="muted">الوضع الافتراضي يعطي نفس نتائج الملف الأصلي. «السنوات الكاملة» تخصم السنة إذا لم يأتِ تاريخ الذكرى بعد.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">مجلد صور السجلات القديمة (من الأكسس)</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="archive_root">
+    <div class="field" style="flex:1">
+      <label>مجلد الصور الأصلي على الجهاز (مثال: D:\tanfizya)</label>
+      <input type="text" name="archive_root" value="{{ archive_root_value }}" dir="ltr"
+             placeholder="D:\tanfizya">
+    </div>
+    <button class="btn">حفظ المجلد</button>
+  </form>
+  <p class="muted">
+    البرنامج بيدوّر على صورة السجل بالترتيب ده: (١) المسار النسبي جوه مجلد المرفقات،
+    (٢) المسار الكامل اللي مكتوب في الأكسس زي ما هو، (٣) نفس المسار النسبي جوه المجلد
+    اللي هتحدده هنا. ولو مش لقيها، صفحة السجل بتقول «الملف مش موجود» وبتعرض المسارات
+    اللي دوّر فيها — بدل أيقونة مكسورة.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">مجلد صور الموظفين</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="photos_root">
+    <div class="field" style="flex:1">
+      <label>المجلد (فاضي = الافتراضي data\photos)</label>
+      <input type="text" name="photos_root" value="{{ photos_root_value }}" dir="ltr">
+    </div>
+    <button class="btn">حفظ المجلد</button>
+  </form>
+  <p class="muted">
+    صور الموظفين منفصلة عن المرفقات: ملف اسمه رقم الأداء + امتداد (.jpg .jpeg .png .webp .gif)
+    جوه المجلد ده أو أي مجلد فرعي تحته. الحالة: {{ photos_root_hint }} —
+    {{ 'المجلد موجود' if photos_root_ready else 'المجلد مش موجود (هيتعمل لما تحفظ مسار)' }}.
+    لو الصورة مش موجودة هنا، البرنامج بيدوّر في جذر المرفقات زي الأول.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">الإجازات اللي بتعدّل بداية الخبرة</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="experience_types">
+    <div class="field" style="flex:1; min-width:300px">
+      <label>إجازات بالمدة كاملة (بينها فاصلة منقوطة)</label>
+      <input type="text" name="leave_types" value="{{ full_types_raw }}">
+    </div>
+    <div class="field" style="flex:1; min-width:260px">
+      <label>إجازات بنص المدة</label>
+      <input type="text" name="leave_half_types" value="{{ half_types_raw }}">
+    </div>
+    <button class="btn">حفظ</button>
+  </form>
+  <p class="muted">
+    القرارات من الأنواع دي بتتمدّ بداية الخبرة بمقدارها (كاملة أو نص المدة)، والترقيات بتتحسب من بداية الخبرة
+    بعد التعديل. باقي الإجازات (وضع، مرضية، اعتيادية) مش بتتحسب لحد ما تضيفها هنا.
+    الاسم بيتطابق مع الهمزات والتاء المربوطة والمسافات. القرارات اللي نوعها فيه «تسوية» بتُحسب
+    تسوية خبرة تلقائيًا. الشاشة:
+    <a href="{{ url_for('settlements.index') }}">التسويات والإجازات</a>.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">نافذة المواعيد القريبة</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="due_window">
+    <div class="field"><label>عدد الأيام اللي يعتبر فيها الموعد «قريب»</label>
+      <input type="number" name="due_window_days" value="{{ due_window_days }}" min="1" max="365" required></div>
+    <div class="field"><label>حد الرجوع للمتأخر (أيام)</label>
+      <input type="number" name="due_lookback_days" value="{{ due_lookback_days }}" min="1" max="3650" required></div>
+    <button class="btn">حفظ</button>
+  </form>
+  <p class="muted">الشاشة الرئيسية بتعرض المعاملات والقرارات اللي موعدها داخل النافذة دي،
+     وكمان المتأخرة اللي لسه ما اتردش عليها خلال حد الرجوع. السجلات الأقدم من كده
+     ما بتتحسبش «متأخرة» (الأرشيف فيه سجلات من 2003)، لكن عدّاد «من غير رد (كل السجل)»
+     بيفضل شامل كل حاجة لسه من غير رد.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">نسخة على جهاز تاني في الشبكة</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="offsite_save">
+    <div class="field" style="flex:2"><label>فولدر النسخة الخارجية</label>
+      <input type="text" name="offsite_dest" value="{{ offsite.dest }}" dir="ltr"
+             placeholder="\\PC-NAME\Share  أو  Z:\نسخة احتياطية"></div>
+    <button class="btn">حفظ</button>
+  </form>
+  <form method="post" class="toolbar" style="margin-top:6px">
+    <input type="hidden" name="action" value="offsite_test">
+    <div class="field" style="flex:2"><label>اختبار الكتابة في الفولدر ده</label>
+      <input type="text" name="offsite_dest" value="{{ offsite.dest }}" dir="ltr"
+             placeholder="\\PC-NAME\Share"></div>
+    <button class="btn ghost">جرّب</button>
+  </form>
+  <p>
+    <strong>آخر نسخة خارجية:</strong>
+    {% if offsite.last_at %}{{ offsite.last_at|ltr }}{% if offsite.last_name %} — {{ offsite.last_name }}{% endif %}
+    {% else %}مفيش نسخة خارجية بعد{% endif %}
+    {% if offsite.pending_at %}
+      <span class="badge no">فيه نسخة مستنية: {{ offsite.pending_at|ltr }}
+        {% if offsite.pending_name %}— {{ offsite.pending_name }}{% endif %}
+        — بتحاول تاني كل ١٠ دقايق</span>
+    {% endif %}
+  </p>
+  {% if offsite.error %}<p class="muted">آخر رسالة من النظام: {{ offsite.error }}</p>{% endif %}
+  <p class="muted">
+    بعد كل نسخة تلقائية محلية، ملف النسخة بيتنسخ كمان للفولدر ده. لو الجهاز التاني مقفول
+    أو الشبكة قطعت، النسخة المحلية بتكمل عادي والنسخة الخارجية بتفضل مستنية وتتنسخ أول ما
+    الفولدر يرجع. البرنامج <strong>ما بيمسحش أي حاجة</strong> في الفولدر ده — إنت اللي بتمسح.
+    فاضي = الميزة مقفولة.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">تنبيهات المواعيد على الكمبيوتر</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="notifications">
+    <div class="field"><label>التنبيهات</label>
+      <select name="notify_enabled">
+        <option value="1" {{ 'selected' if notify_enabled }}>مفعّلة</option>
+        <option value="0" {{ 'selected' if not notify_enabled }}>مقفولة</option>
+      </select></div>
+    <div class="field"><label>طريقة التنبيه</label>
+      <select name="notify_mode">
+        <option value="toast" {{ 'selected' if notify_mode == 'toast' }}>تنبيه على الشاشة وأنا شغّال</option>
+        <option value="summary" {{ 'selected' if notify_mode == 'summary' }}>ملخص عند فتح البرنامج</option>
+      </select></div>
+    <div class="field"><label>يعتبر «قريب» قبل الموعد بـ (أيام)</label>
+      <input type="number" name="notify_window_days" value="{{ notify_window_days }}" min="1" max="365"></div>
+    <button class="btn">حفظ</button>
+  </form>
+  <form method="post" action="{{ url_for('notifications_test') }}" style="margin-top:6px">
+    <button class="btn ghost small">جرّب التنبيه دلوقتي</button>
+  </form>
+  <p class="muted">
+    التنبيه بيظهر بمواعيد فاتت أو قربت والرد لسه ناقص — عنصر واحد = تنبيه واحد في اليوم،
+    واللي اترد عليه ما بيرجعش تاني. الضغط عليه أو فتح البرنامج بيوصل لشاشة المواعيد المتأخرة.
+    {% if not notify_on_windows %}الجهاز الحالي مش ويندوز، فالتنبيه بيظهر كشريط جوه البرنامج.{% endif %}
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">قواعد البيان اليومي (أوقات وتواريخ)</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="daily_rules">
+    <div class="field"><label>دقائق التصريح</label>
+      <input type="number" name="daily_permit_minutes" min="1" max="1440" value="{{ daily_rules.daily_permit_minutes or 120 }}" required></div>
+    <div class="field"><label>الحد الشهري للدقائق لكل موظف</label>
+      <input type="number" name="daily_month_threshold" min="1" max="100000" value="{{ daily_rules.daily_month_threshold or 240 }}" required></div>
+    <div class="field"><label>أقل تقدير للتأخير (دقائق)</label>
+      <input type="number" name="daily_grace_minutes" min="1" max="240" value="{{ daily_rules.daily_grace_minutes or 30 }}" required></div>
+    <div class="field"><label>بداية عمل موقع «إداري» والأحد للمسيحيين</label>
+      <input type="text" name="daily_admin_start" value="{{ daily_rules.daily_admin_start or '10:00' }}" placeholder="10:00" required></div>
+    <div class="field"><label>حد الانصراف المبكر XY قبل التاريخ</label>
+      <input type="text" name="daily_xy_early_before" value="{{ daily_rules.daily_xy_early_before or '10:30' }}" placeholder="10:30" required></div>
+    <div class="field"><label>تطبيق حد التأخير من تاريخ</label>
+      <input type="text" name="daily_grace_from" value="{{ daily_rules.daily_grace_from or '2026-07-01' }}" placeholder="01/07/2026" required></div>
+    <div class="field"><label>قاعدة الانصراف المبكر من تاريخ</label>
+      <input type="text" name="daily_xy_early_from" value="{{ daily_rules.daily_xy_early_from or '2026-03-19' }}" placeholder="19/03/2026" required></div>
+    <div class="field"><label>اليوم المستثنى من قاعدة الانصراف</label>
+      <input type="text" name="daily_exempt_date" value="{{ daily_rules.daily_exempt_date or '2026-04-02' }}" placeholder="02/04/2026" required></div>
+    <button class="btn">حفظ القواعد</button>
+  </form>
+  <p class="muted">دي نفس القواعد اللي المراجعة بتحسب بيها: تصاريح × دقائق التصريح، والحد الشهري
+     اللي بيتقارن بيه مجموع دقائق الموظف، وتواريخ ١٠:٠٠ / ١٠:٣٠ واليوم المستثنى.
+     التواريخ بتتقبل dd/mm/yyyy أو yyyy-mm-dd.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">النسخة التلقائية</h2>
+  {% if backup_status %}
+  <p>
+    <strong>آخر نسخة:</strong> {{ backup_status.last_text|ltr }}
+    · <strong>النسخة الجاية:</strong> {{ backup_status.next_text|ltr }}
+    {% if backup_status.next_is_now %}<span class="badge no">فائتة — هتتعمل أول ما تفتح شاشة</span>{% endif %}
+  </p>
+  {% if backup_status.warn %}
+  <p class="badge no">{{ backup_status.warn }}</p>
+  {% endif %}
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="backup_auto">
+    <div class="field"><label>النسخة التلقائية</label>
+      <select name="backup_auto">
+        <option value="1" {{ 'selected' if backup_status.settings.enabled }}>مفعّلة</option>
+        <option value="0" {{ 'selected' if not backup_status.settings.enabled }}>مقفولة</option>
+      </select></div>
+    <div class="field"><label>وقت النسخة اليومية</label>
+      <input type="time" name="backup_time" value="{{ backup_status.settings.time }}" dir="ltr"></div>
+    <button class="btn">حفظ</button>
+  </form>
+  <p class="muted">
+    النسخة اليومية بتاخد <strong>القاعدة + المرفقات الجديدة</strong> في وقتها، وبتتعمل كمان
+    <strong>قبل كل استيراد أو حذف أو اعتماد</strong>. لو الجهاز كان مقفول وقت الميعاد،
+    بتتعمل أول ما البرنامج يفتح — مرة واحدة بس.
+    <strong>البرنامج ما بيمسحش أي نسخة</strong> — لا اليومية ولا نسخ العمليات؛ القديم إنت اللي
+    بتمسحه بإيدك من مجلد النسخ. النسخ اليومية في <code>بيانات</code>، ونسخ ما قبل العمليات
+    في <code>بيانات-العمليات</code> لوحدها.
+    لو مجلد النسخة مش موصول، النسخة التلقائية <strong>ما بتحفظش جوه data</strong> — بتسجّل تحذير هنا بدل ما تكبّر البرنامج.
+  </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">النسخة الاحتياطية على مجلد خارجي</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="backup_dest">
+    <div class="field" style="flex:1">
+      <label>مجلد النسخة الاحتياطية (مثال: E:\نسخة احتياطية)</label>
+      <input type="text" name="backup_dest" value="{{ backup_dest }}" dir="ltr">
+    </div>
+    <button class="btn">حفظ المجلد</button>
+  </form>
+  <p class="muted">
+    داخل المجلد بيتعمل مجلدان: <strong>بيانات</strong> فيه نسخة قاعدة البيانات بتاريخ ووقت
+    كل نسخة، و<strong>مرفقات</strong> بيتضاف فيها الجديد بس (مفيش إعادة نسخ لكل المرفقات،
+    ومفيش حذف من الوجهة). الحالة: {{ 'المجلد جاهز' if backup_ready else backup_note }}.
+  </p>
+  <p class="muted">
+    الافتراضي <strong dir="ltr">E:\نسخة احتياطية</strong> (بارتشن E). لو البارتشن مش موصول
+    وقت النسخة، البرنامج بيحفظ نسخة مؤقتة في مجلد <strong>data/backups</strong> جوه البرنامج
+    ويقول لك المسارين — مش بيفشل بصمت. وبعد كل نسخة بيتأكد إن الملف اتكتب فعلًا وبيقراه.
+  </p>
+  {% if backup_dest %}
+  <form method="post" action="{{ url_for('backup_external') }}" class="toolbar">
+    <input type="hidden" name="dest" value="{{ backup_dest }}">
+    <button class="btn gold">خُد نسخة احتياطية دلوقتي</button>
+  </form>
+  {% endif %}
+  <p class="muted">
+    للاسترجاع: حطّ ملف قاعدة البيانات اللي تختاره باسم <code>archive.db</code> في مجلد
+    <code>data</code>، وانقل مجلد <strong>مرفقات</strong> ليكون <code>data/files</code>.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">قاعدة سن المعاش</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="retire_rule">
+    <div class="field" style="min-width:380px"><label>القاعدة المطبقة</label>
+      <select name="retire_rule">
+        <option value="law" {{ 'selected' if retire_rule != 'manual' }}>الجدول القانوني (60 الآن، ويزيد لحد 65 في 2040)</option>
+        <option value="manual" {{ 'selected' if retire_rule == 'manual' }}>سن يدوي ثابت</option>
+      </select>
+    </div>
+    <div class="field"><label>السن اليدوي</label>
+      <input type="number" name="retire_age" value="{{ retire_age }}" min="40" max="80"></div>
+    <button class="btn">حفظ</button>
+  </form>
+  <p class="muted">
+    الجدول القانوني: 60 سنة لحد 1 يوليو 2032، ثم 61 من 2032، و62 من 2034، و63 من 2036،
+    و64 من 2038، و65 من 2040. السن اليدوي بيتستخدم بس لو اخترت «سن يدوي ثابت».
+    الشاشة وتصديراتها بتقول القاعدة الشغالة دلوقتي.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">تغيير كلمة السر</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="password">
+    <div class="field"><label>كلمة السر الحالية</label><input type="password" name="current" required></div>
+    <div class="field"><label>كلمة السر الجديدة</label><input type="password" name="new" required></div>
+    <button class="btn">تغيير</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">المستخدمون</h2>
+  <p class="muted" style="margin-top:0">«مدير»: كل حاجة. «مستخدم (إضافة فقط)»: يضيف سجلات جديدة بس — ممنوع عليه
+    التعديل والحذف والاسترجاع والاستيراد والتنزيل/التصدير وشاشات الإعدادات. «متابعة (عرض فقط)»: قراءة بس.</p>
+  <table>
+    <thead><tr><th>اسم المستخدم</th><th>الصلاحية</th><th>الاسم</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr><td>{{ u.username }}</td><td>{{ {'admin':'مدير','viewer':'متابعة (عرض فقط)','user':'مستخدم (إضافة فقط)'}.get(u.role, u.role) }}</td><td>{{ u.full_name }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>إضافة مستخدم</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="action" value="user">
+    <div class="field"><label>اسم المستخدم</label><input type="text" name="username" required></div>
+    <div class="field"><label>كلمة السر</label><input type="password" name="password" required></div>
+    <div class="field"><label>الصلاحية</label>
+      <select name="role"><option value="user">مستخدم (إضافة فقط)</option><option value="admin">مدير</option><option value="viewer">متابعة (عرض فقط)</option></select>
+    </div>
+    <button class="btn">إضافة</button>
+  </form>
+</div>
+{% endblock %}

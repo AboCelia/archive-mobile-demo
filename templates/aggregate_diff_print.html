@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 class="diff-title">{{ title }}</h1>
+  <div class="muted">{{ subtitle }}</div>
+</div>
+<div class="toolbar" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  {% for item in exports %}<a class="btn ghost small" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+  {% if back_url %}<a class="btn ghost small" href="{{ back_url }}">رجوع للشاشة</a>{% endif %}
+</div>
+<div class="table-wrap">
+<table class="print-table diff-matrix no-balance">
+  <thead>
+    <tr>
+      <th class="narrow">م</th>
+      <th class="code">رقم<br>الاداء</th>
+      <th class="name">الاسم</th>
+      <th class="row-label">التعديل</th>
+      {% for key, label in fields %}<th class="field">{{ label }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for person in people %}
+    <tr class="side-new">
+      <td class="narrow" rowspan="2">{{ loop.index }}</td>
+      <td class="code" rowspan="2">{{ person.employee_code }}</td>
+      <td class="name" rowspan="2">{{ person.name }}</td>
+      <td class="row-label">الجديد</td>
+      {% for key, label in fields %}
+        <td class="field">{% if (person.new[key] - person.old[key])|abs > 0.001 %}{{ person.new_text[key] }}{% endif %}</td>
+      {% endfor %}
+    </tr>
+    <tr class="side-old">
+      <td class="row-label">القديم</td>
+      {% for key, label in fields %}
+        <td class="field">{% if (person.new[key] - person.old[key])|abs > 0.001 %}{{ person.old_text[key] }}{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not people %}<p class="muted">مفيش فروق.</p>{% endif %}
+<style>
+  .print-head{ text-align:center; }
+  .print-head .diff-title{ text-align:center; border:2px solid #1f3864; padding:4px 18px; display:inline-block; margin:0 auto; }
+  table.diff-matrix{ width:100%; table-layout:fixed; font-size:9pt; }
+  table.diff-matrix th, table.diff-matrix td{ border:1px solid #444; padding:1px 2px; text-align:center; }
+  table.diff-matrix th.narrow, table.diff-matrix td.narrow{ width:20px; }
+  table.diff-matrix th.code, table.diff-matrix td.code{ width:58px; }
+  table.diff-matrix th.name, table.diff-matrix td.name{ width:118px; text-align:right; white-space:nowrap; overflow:hidden; font-size:8pt; }
+  table.diff-matrix th.row-label, table.diff-matrix td.row-label{ width:44px; }
+  table.diff-matrix th.field, table.diff-matrix td.field{ width:auto; font-size:7pt; line-height:1.15; }
+  table.diff-matrix td.field, table.diff-matrix td.day{ direction:ltr; unicode-bidi:isolate; }
+  table.diff-matrix th.field{ writing-mode:vertical-rl; transform:rotate(180deg);
+    white-space:nowrap; font-size:6.5pt; height:150px; vertical-align:bottom; }
+  table.diff-matrix tr.side-new td{ background:#eef3fb; }
+  table.diff-matrix tr.side-old td{ background:#fff; }
+  table.diff-matrix td.field{ white-space:nowrap; overflow:hidden; }
+  @page{ size:A4 landscape; margin:8mm; }
+  @media print{ table.diff-matrix{ font-size:6.5pt; } table.diff-matrix th.field{ font-size:6pt; } }
+</style>
+{% endblock %}

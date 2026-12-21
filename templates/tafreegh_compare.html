@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}طباعة الفرق — التفريغي{% endblock %}
+{% block content %}
+<h1>طباعة الفرق — التفريغي</h1>
+<div class="notice">
+  نسختان من التفريغي جنب بعض: صف «جديد» وصف «قديم» لكل موظف ولكل بند، والفرق بينهما.
+  النسخة القديمة <strong>{{ old_info.id if old_info else '—' }}</strong>
+  ({{ old_info.work_month if old_info else '' }}) والجديدة
+  <strong>{{ new_info.id if new_info else '—' }}</strong>
+  ({{ new_info.work_month if new_info else '' }}).
+</div>
+<form method="get" class="toolbar">
+  <div class="field"><label>قديم</label>
+    <select name="old">{% for row in versions %}
+      <option value="{{ row.id }}" {{ 'selected' if old_id|string == row.id|string }}>{{ row.id }} — {{ row.work_month }} — {{ row.rows }} صف</option>
+    {% endfor %}</select></div>
+  <div class="field"><label>جديد</label>
+    <select name="new">{% for row in versions %}
+      <option value="{{ row.id }}" {{ 'selected' if new_id|string == row.id|string }}>{{ row.id }} — {{ row.work_month }} — {{ row.rows }} صف</option>
+    {% endfor %}</select></div>
+  <button class="btn">اعرض الفرق</button>
+  <a class="btn ghost" href="{{ request.path }}?old={{ old_id }}&new={{ new_id }}&fmt=xlsx">Excel</a>
+  <a class="btn ghost" href="{{ url_for('statement.tafreegh_compare_print', old=old_id, new=new_id) }}" target="_blank">طباعة (الفروق بس)</a>
+</form>
+{% if rows %}
+<p class="muted">الموظفون {{ totals.employees }} · فيهم فرق {{ totals.changed }}
+  · إجمالي القديم {{ '%.0f'|format(totals.old_total) }} · إجمالي الجديد {{ '%.0f'|format(totals.new_total) }}</p>
+<div class="table-wrap" style="max-height:70vh">
+<table>
+  <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>البند</th><th>قديم</th><th>جديد</th><th>الفرق</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td class="ltr">{{ row.employee_code }}</td>
+      <td>{{ row.employee_name }}</td>
+      <td>{{ row.label }}</td>
+      <td>{{ '%.0f'|format(row.old_value) if row.old_value is not none else '—' }}</td>
+      <td>{{ '%.0f'|format(row.new_value) if row.new_value is not none else '—' }}</td>
+      <td>{% if row.difference %}<span class="badge {{ 'no' if row.difference > 0 else 'ok' }}">{{ '%+d'|format(row.difference|round(0)|int) }}</span>{% else %}0{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">اختار نسختين لعرض الفرق.</p>
+{% endif %}
+{% endblock %}

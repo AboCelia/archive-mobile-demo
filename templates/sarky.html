@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="compact">
+{% if date_line %}<div class="print-date-line">{{ date_line }}</div>{% endif %}
+<h1>تقرير السركي</h1>
+<details class="compact-more">
+  <summary>تفاصيل عن التقرير والفلاتر</summary>
+  <div class="notice">
+    <strong>تخطيط جديد وليس نسخة من تخطيط Access.</strong>
+    الأعمدة والفلاتر مأخوذة من الاستعلام الأصلي
+    {% if mode == 'full' %}<code>qur_alldata_sarky1</code>{% else %}<code>qur_alldata_sarky</code>{% endif %}.
+    تصميم التقرير في Access غير قابل للقراءة من الملف، فالتنسيق هنا تصميم جديد بنفس البيانات.
+  </div>
+  <div class="notice">
+    <strong>التقرير بيعرض سجلات السركي بس</strong> — {{ missing.total }} سجل لها نوع سركي.
+    أي معاملة من غير نوع سركي مش بتظهر هنا.
+  </div>
+  <div class="notice">
+    <strong>الفلاتر المطبقة:</strong>
+    فترة الإدخال: {{ entry_label }} — فترة الإرسال: {{ incoming_label }} — فترة الرد: {{ answer_label }}.
+    كل فترة مستقلة: تحدد واحدة منهم وتسيب التانية فاضية، والتقرير بيفلتر باللي اتحدد بس.
+    التلاتة فاضيين = كل التواريخ من غير أي فلتر تاريخ.
+  </div>
+  <div class="notice">
+    <strong>وارد من المركزية</strong> — تقرير Access <code>rep_new_serch_sarky</code>
+    (مصدره <code>qur_serch_new_sarky*</code>): بحث في السركي الجديد، كل المستندات كل واحد في صفحته.
+    («صادر إلى المركزية» بيُطبع من شاشة إدخال السركي.)
+  </div>
+</details>
+<form class="filters" method="get">
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <label>تاريخ الإدخال من <input type="text" data-date name="entry_from" value="{{ filters.entry_from|day }}"></label>
+  <label>تاريخ الإدخال إلى <input type="text" data-date name="entry_to" value="{{ filters.entry_to|day }}"></label>
+  <label>فترة الإرسال من <input type="text" data-date name="incoming_from" value="{{ filters.incoming_from|day }}"></label>
+  <label>فترة الإرسال إلى <input type="text" data-date name="incoming_to" value="{{ filters.incoming_to|day }}"></label>
+  <label>تاريخ الرد من <input type="text" data-date name="answer_from" value="{{ filters.answer_from|day }}"></label>
+  <label>تاريخ الرد إلى <input type="text" data-date name="answer_to" value="{{ filters.answer_to|day }}"></label>
+  <label>تاريخ السركي (من تاريخ) <input type="text" data-date name="from_date" value="{{ (filters.from_date or '')|day }}"></label>
+  <label>نوع السركي
+    <select name="sarky">
+      <option value="">الكل</option>
+      {% for t in types %}<option value="{{ t.name }}" {% if filters.sarky == t.name %}selected{% endif %}>{{ t.name }} ({{ t.count }})</option>{% endfor %}
+    </select>
+  </label>
+  <label>المنطقة
+    <select name="region">
+      <option value="">الكل</option>
+      {% for r in regions %}<option value="{{ r }}" {% if filters.region == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>بحث برقم الأداء أو الاسم <input type="text" name="q" value="{{ filters.q }}"></label>
+  <label>الموضوع <input type="text" name="topic" value="{{ filters.topic }}"></label>
+  <label>تسجيل الرد
+    <select name="answer_state">
+      <option value="">الكل</option>
+      <option value="answered" {% if filters.answer_state == 'answered' %}selected{% endif %}>تم الرد</option>
+      <option value="unanswered" {% if filters.answer_state == 'unanswered' %}selected{% endif %}>لم يتم الرد</option>
+    </select>
+  </label>
+  <label>السجلات اللي من غير تاريخ رد
+    <select name="no_answer_date">
+      <option value="">لا</option>
+      <option value="1" {% if filters.no_answer_date %}selected{% endif %}>بس اللي من غير تاريخ رد ({{ missing.no_answer }})</option>
+    </select>
+  </label>
+  <label>السجلات اللي من غير تاريخ إدخال
+    <select name="no_entry_date">
+      <option value="">لا</option>
+      <option value="1" {% if filters.no_entry_date %}selected{% endif %}>بس اللي من غير تاريخ إدخال ({{ missing.no_entry }})</option>
+    </select>
+  </label>
+  <div class="btn-row" style="grid-column:span 2; justify-content:flex-end">
+    <button class="btn small" type="submit">عرض</button>
+    {% if can_edit %}
+    <a class="btn small" href="{{ url_for('sarky.sarky_export', fmt='xlsx', mode=mode, **filters) }}">Excel</a>
+    <a class="btn small" href="{{ url_for('sarky.sarky_export', fmt='pdf', mode=mode, **filters) }}">PDF</a>
+    {% endif %}
+    <a class="btn ghost small" href="{{ request.path }}">بحث جديد</a>
+  </div>
+</form>
+<p class="muted" style="margin:0 0 6px">
+  عدد السجلات في الصفحة: {{ rows|length }} من {{ missing.filtered }} مطابق للفلاتر
+  (إجمالي سجلات السركي كلها: {{ missing.total }}).
+  اللي من غير تاريخ رد: {{ missing.no_answer }}
+  (<a href="{{ url_for('sarky.sarky', mode=mode, no_answer_date='1', entry_from=filters.entry_from, entry_to=filters.entry_to, from_date=filters.from_date, sarky=filters.sarky, region=filters.region, q=filters.q, topic=filters.topic) }}">اعرضهم</a>)
+  · اللي من غير تاريخ إدخال: {{ missing.no_entry }}
+  (<a href="{{ url_for('sarky.sarky', mode=mode, no_entry_date='1', from_date=filters.from_date, sarky=filters.sarky, region=filters.region, q=filters.q, topic=filters.topic) }}">اعرضهم</a>)
+</p>
+{% if can_edit %}
+<div class="toolbar" style="margin:0 0 6px">
+  <form method="post" action="{{ url_for('sarky.sarky_answer_all') }}" style="margin:0"
+        onsubmit="return confirm('يختم «تم الرد» بتاريخ اليوم على كل سجلات السركي في النتائج المفلترة؟');">
+    <input type="hidden" name="qs" value="{{ request.query_string.decode() }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="btn gold small">تم التنفيذ — على النتائج المفلترة</button>
+  </form>
+  <a class="btn ghost small" href="{{ url_for('roster.print_all') }}" target="_blank">
+    وارد من المركزية — طباعة كل التواريخ</a>
+</div>
+{% endif %}
+{% if can_edit %}
+<form method="post" action="{{ url_for('crud.bulk_delete', entity_name='transactions') }}"
+      id="sarky-bulk" class="toolbar" style="margin:0 0 6px" onsubmit="return confirmSarkyBulk();">
+  <strong style="font-size:12px">متعلّم: <span id="sarky-count">٠</span></strong>
+  <button class="btn red small" type="submit">حذف المعلّم</button>
+  <span class="muted">بيحذف المعاملة نفسها (السركي مبني عليها) — بيروح سلة المحذوفات ويرجع منها.</span>
+</form>
+{% endif %}
+<div class="table-wrap">
+<table class="no-balance">
+  <colgroup>
+    {% if can_edit %}<col style="width:26px">{% endif %}
+    <col style="width:56px"><col style="width:26px"><col style="width:76px">
+    <col style="width:14%"><col style="width:8%"><col style="width:6%">
+    <col style="width:14%"><col style="width:68px"><col style="width:68px">
+    <col style="width:78px"><col style="width:70px"><col style="width:180px">
+  </colgroup>
+  <thead><tr>{% if can_edit %}<th><input type="checkbox"
+        onclick="toggleSarky(this)" title="علّم الكل"></th>{% endif %}
+    {% for key, label in columns %}<th{% if key in ('answer_state', 'date') %} class="no-print"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% if can_edit %}<td><input type="checkbox" class="sarky-check" form="sarky-bulk"
+          name="ids" value="{{ row['id'] }}" onclick="countSarky()"></td>{% endif %}
+      {% for key, label in columns %}{% if key == 'answer_state' %}
+      <td class="no-print">
+        {% if can_edit %}
+        <div class="answer-cell sarky-answer-cell" data-id="{{ row['id'] }}">
+          {% set answered = row['date_answer'] and (row['answer'] or '') != 'لم يتم الرد' %}
+          <select class="answer-select sarky-answer {{ 'is-answered' if answered else 'is-pending' }}"
+                  data-pending="لم يتم الرد">
+            <option value="answered" {{ 'selected' if answered }}>تم الرد</option>
+            <option value="pending" {{ 'selected' if not answered }}>لم يتم الرد</option>
+          </select>
+          <input type="text" data-date class="answer-date" placeholder="تاريخ الرد"
+                 value="{{ (row['date_answer'] or '')|day }}"
+                 style="{{ '' if answered else 'display:none' }}">
+        </div>
+        {% else %}<span class="badge {{ 'ok' if row['date_answer'] else 'no' }}">{{ 'تم الرد' if row['date_answer'] else 'لم يتم الرد' }}</span>{% endif %}
+      </td>
+      {% else %}<td{% if key == 'date' %} class="no-print" style="white-space:nowrap"{% elif key in ('incoming_date', 'date_answer') %} style="white-space:nowrap"{% elif key == 'subject' %} class="oneline" title="{{ row[key] or '' }}"{% endif %}>{{ (row[key]|day) if key in ('date', 'incoming_date', 'date_answer') else (row[key] if row[key] is not none else '') }}</td>{% endif %}{% endfor %}</tr>
+  {% else %}
+    <tr><td colspan="{{ columns|length + 1 }}">لا توجد سجلات مطابقة.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+<script>
+/* «تسجيل الرد» في تقرير السركي: تم الرد (بتاريخ) / لم يتم الرد — حفظ فوري بدون إعادة تحميل */
+(function () {
+  function arabicDigits(text) {
+    var map = '٠١٢٣٤٥٦٧٨٩';
+    return String(text).replace(/[0-9]/g, function (d) { return map[+d]; });
+  }
+  function save(cell, state) {
+    var dateInput = cell.querySelector('.answer-date');
+    var body = new URLSearchParams();
+    body.append('state', state);
+    body.append('date', state === 'answered' ? (dateInput.value || '') : '');
+    fetch('/reports/sarky/' + cell.dataset.id + '/answer-state',
+          {method: 'POST', body: body, headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.ok) { return; }
+        var select = cell.querySelector('.answer-select');
+        select.classList.toggle('is-answered', data.label === 'تم الرد');
+        select.classList.toggle('is-pending', data.label !== 'تم الرد');
+        var shown = state === 'answered'
+          ? (data.date ? data.date.split('-').reverse().join('/') : '') : '';
+        dateInput.value = shown;
+        dateInput.style.display = state === 'answered' ? '' : 'none';
+        var row = cell.closest('tr');
+        var dateCell = row ? row.querySelector('.row-date-answer') : null;
+        if (dateCell) { dateCell.textContent = shown ? arabicDigits(shown) : ''; }
+        var answerCell = row ? row.querySelector('.row-answer-text') : null;
+        if (answerCell) { answerCell.textContent = data.label || ''; }
+      });
+  }
+  document.addEventListener('change', function (event) {
+    var select = event.target.closest('.sarky-answer-cell .answer-select');
+    if (!select) { return; }
+    save(select.closest('.sarky-answer-cell'), select.value);
+  });
+})();
+</script>
+<script>
+/* «لم يتم الرد» = تاريخ الرد فاضي ومقفول في عمود التحديث، وأول ما تختار رد بيتفتح */
+(function () {
+  function today() {
+    var now = new Date();
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    return pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear();
+  }
+  function wire(select, field) {
+    function apply(seed) {
+      var pending = !select.value || select.value === (select.dataset.pending || "لم يتم الرد");
+      if (pending) {
+        field.value = "";
+        field.disabled = true;
+        field.style.background = "#f2f3f5";
+      } else {
+        field.disabled = false;
+        field.style.background = "";
+        if (seed && !field.value.trim()) { field.value = today(); }
+      }
+    }
+    select.addEventListener("change", function () { apply(true); });
+    apply(false);
+  }
+  var selects = document.querySelectorAll("select.sarky-answer");
+  for (var i = 0; i < selects.length; i++) {
+    var field = selects[i].parentNode.querySelector("input.sarky-answer-date");
+    if (field) { wire(selects[i], field); }
+  }
+})();
+</script>
+<style>
+  .print-date-line{ text-align:center; font-weight:700; font-size:12pt; margin:4px 0 2px; }
+  @media screen{ .print-date-line{ color:#1f3864; } }
+  /* الطباعة: ورقة التقرير بس — الفلاتر والتفاصيل وأزرار الشغل مش بتتطبع */
+  @media print{
+    form.filters, details.compact-more, form[method="post"], .toolbar, .btn, .no-print{ display:none !important; }
+    .table-wrap{ overflow:visible !important; max-height:none !important; }
+    /* تخطيط تلقائي في الطباعة: الأعمدة تتوسّع على قد محتواها، والخلايا تلف على سطرين
+       بدل ما الكلام يتراكب فوق بعضه (ملاحظة ٢١/١٢). */
+    table{ width:100% !important; table-layout:auto !important; }
+    table col{ width:auto !important; }
+    th, td{ white-space:normal !important; overflow-wrap:anywhere; word-break:normal;
+            padding:3px 4px !important; font-size:9pt; line-height:1.45; vertical-align:middle; }
+    th{ font-size:8.5pt; }
+    tr{ page-break-inside:avoid; }
+    /* عمود تحديد الصفوف ما يطبعش */
+    th:has(input[type="checkbox"]), td:has(input[type="checkbox"]){ display:none !important; }
+    /* خلايا التواريخ: لاتينية الاتجاه ومحصورة عشان أول رقم ما يتقصّش من جنب الخانة */
+    td[style*="nowrap"]{ direction:ltr !important; unicode-bidi:isolate; text-align:center;
+                         padding-left:6px !important; padding-right:6px !important; }
+  }
+</style>
+{% endblock %}

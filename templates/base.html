@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f3864">
+  <title>{% block title %}{{ app_name or 'الأرشيف الإلكتروني' }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>{% block print_css %}{% endblock %}</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">🗂️ {{ app_name or 'الأرشيف الإلكتروني' }}</div>
+  {% if current_user and current_user.role == 'viewer' %}
+    <span class="badge">وضع المتابعة — عرض فقط</span>
+  {% endif %}
+  {% if current_user and is_add_only %}
+    <span class="badge">صلاحية إضافة فقط — التعديل والحذف من حساب المدير</span>
+  {% endif %}
+  {% if current_user %}
+  <nav class="nav">
+    <a href="{{ url_for('dashboard') }}">الرئيسية</a>
+    <a href="{{ url_for('employees.list_view') }}">الموظفون</a>
+    <a href="{{ url_for('promotions.index') }}">الترقيات</a>
+    <a href="{{ url_for('settlements.index') }}">التسويات والإجازات</a>
+    <a href="{{ url_for('positions.index') }}">الصناديق</a>
+    <a href="{{ url_for('entry.entry') }}">شاشة الإدخال</a>
+    <a href="{{ url_for('records.index') }}">المعاملات والقرارات</a>
+    <a href="{{ url_for('oracle.index') }}">قرارات أوراكل</a>
+    <a href="{{ url_for('hafiz.index') }}">حافز الشهر</a>
+    <a href="{{ url_for('crud.list_view', entity_name='attendance') }}">الحضور</a>
+    <a href="{{ url_for('statement.index') }}">البيان اليومي</a>
+    <a href="{{ url_for('monthly_agg.index') }}">الكشف التجميعي</a>
+    {% if can_modify %}<a href="{{ url_for('import_center.index') }}">الاستيراد</a>{% endif %}
+    <a href="{{ url_for('reports.index') }}">التقارير</a>
+    <a href="{{ url_for('sarky.sarky') }}">تقرير السركي</a>
+    <a href="{{ url_for('sarky.differences') }}">تقرير الفروق (جدول)</a>
+    <a href="{{ url_for('tafreegh_review.index') }}">مراجعة مواقف التفريغي</a>
+    <a href="{{ url_for('differences.index') }}">مراجعة المتغيرات الشهرية</a>
+    <a href="{{ url_for('comparisons.index') }}">المقارنات</a>
+    <a href="{{ url_for('cases.index') }}">الحالات</a>
+    <a href="{{ url_for('roster.index') }}">السركي (إدخال)</a>
+    <a href="{{ url_for('forms_library.index') }}">النماذج الإدارية</a>
+    <a href="{{ url_for('lifecycle.retirement') }}">بلوغ سن المعاش</a>
+    <a href="{{ url_for('lifecycle.id_expiry') }}">انتهاء البطاقة</a>
+    <span class="menu-title">الإعدادات</span>
+    <a class="nav-admin" href="{{ url_for('crud.list_view', entity_name='departments') }}">الأقسام</a>
+    <a class="nav-admin" href="{{ url_for('crud.list_view', entity_name='regions') }}">المناطق</a>
+    <a class="nav-admin" href="{{ url_for('crud.list_view', entity_name='authorities') }}">جهات الإرسال</a>
+    <a class="nav-admin" href="{{ url_for('crud.list_view', entity_name='job_codes') }}">كود الوظائف</a>
+    <a class="nav-admin" href="{{ url_for('crud.list_view', entity_name='note_types') }}">الملاحظات</a>
+    <a class="nav-admin" href="{{ url_for('crud.list_view', entity_name='sarky_types') }}">أنواع السركي</a>
+    {% if can_edit %}<a href="{{ url_for('settings') }}">إعدادات النظام</a>{% endif %}
+    {% if can_edit %}<a href="{{ url_for('maintenance.index') }}">الصيانة والتنظيف</a>{% endif %}
+    <a href="{{ url_for('activity') }}">آخر الحركات</a>
+    <a href="{{ url_for('trash.index') }}">المحذوفات</a>
+    <a href="{{ url_for('help_page') }}">دليل الاستخدام</a>
+  </nav>
+  <div class="userbox">
+    <span>{{ current_user.name or current_user.username }}</span>
+    <a class="btn small" href="{{ url_for('logout') }}">خروج</a>
+  </div>
+  {% endif %}
+</header>
+
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+  {% if notify_inbox %}
+  <div class="notify-banner">
+    <div class="notify-head">
+      <strong>مواعيد محتاجة إجراء ({{ notify_inbox|length }})</strong>
+      <form method="post" action="{{ url_for('notifications_dismiss') }}" style="margin:0">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="btn ghost small">تم الاطلاع</button>
+      </form>
+    </div>
+    <ul>
+      {% for item in notify_inbox[:5] %}
+        <li><a href="{{ item.url }}">{{ item.body }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer no-print">
+  {% if demo_mode %}
+    <span>نسخة عرض ببيانات وهمية — قراءة فقط. لا تحتوي أي بيانات موظفين حقيقية، وتُعاد للبيانات الافتراضية عند إعادة التشغيل.</span>
+  {% else %}
+    <span>البيانات محفوظة على هذا الجهاز في ملف data/archive.db — خُذ نسخة احتياطية دوريًا من صفحة الإعدادات.</span>
+  {% endif %}
+</footer>
+<script src="/static/datefield.js"></script>
+<script src="/static/enter-nav.js"></script>
+<script>
+/* الطباعة: الجداول اللي أعمدةها كتير بتتصغّر تلقائي عشان تدخل في عرض A4 */
+(function () {
+  function fitTables() {
+    var tables = document.querySelectorAll('table');
+    for (var i = 0; i < tables.length; i++) {
+      var table = tables[i];
+      /* جداول بتظبط أعمدتها بنفسها (شكل تقارير الأكسس) ما بتتدخلش فيها */
+      if (table.classList.contains('no-balance')) { continue; }
+      var head = table.querySelector('thead tr');
+      if (!head) { continue; }
+      var columns = head.children.length;
+      table.classList.remove('wide', 'xwide');
+      if (columns > 12) { table.classList.add('xwide'); }
+      else if (columns > 8) { table.classList.add('wide'); }
+    }
+  }
+  /* توزيع عرض الأعمدة في الطباعة: وزن من أطول قيمة، والتاريخ/الرقم أخف من الاسم/الموضوع */
+  var SHORT_HEAD = ['تاريخ', 'المدة', 'السنة', 'الشهر', 'الوقت', 'الساعات', 'الدقائق', 'العدد',
+                    'رقم', 'السن', 'العمر', 'النسبة'];
+  var TEXT_HEAD = ['الاسم', 'الموضوع', 'البيان', 'ملاحظات', 'السبب', 'العنوان', 'الوظيفة',
+                   'المنطقة', 'الادارة', 'الإدارة', 'الوصف', 'الشرح', 'الملاحظة', 'الجهة'];
+  var DATE_CELL = /^\s*\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}\s*$/;
+  var NUMBER_CELL = /^\s*[\d,.]+\s*$/;
+  var balanced = [];
+
+  function hasWord(text, words) {
+    for (var i = 0; i < words.length; i++) { if (text.indexOf(words[i]) !== -1) { return true; } }
+    return false;
+  }
+
+  function columnKind(head, values) {
+    if (hasWord(head, SHORT_HEAD)) { return 'short'; }
+    if (hasWord(head, TEXT_HEAD)) { return 'text'; }
+    var shortCount = 0, seen = 0;
+    for (var i = 0; i < values.length; i++) {
+      var v = values[i];
+      if (!v) { continue; }
+      seen++;
+      if (DATE_CELL.test(v) || NUMBER_CELL.test(v)) { shortCount++; }
+    }
+    return (seen && shortCount >= 0.6 * seen) ? 'short' : 'normal';
+  }
+
+  function distribute(values, mins, maxs) {
+    var total = 0, i;
+    for (i = 0; i < values.length; i++) { total += values[i]; }
+    var shares = values.map(function (v) { return total ? v / total : 1 / values.length; });
+    for (var pass = 0; pass < 8; pass++) {
+      var pinned = [];
+      for (i = 0; i < shares.length; i++) {
+        if (shares[i] > maxs[i] + 1e-9) { shares[i] = maxs[i]; pinned.push(i); }
+        else if (shares[i] < mins[i] - 1e-9) { shares[i] = mins[i]; pinned.push(i); }
+      }
+      if (!pinned.length) { break; }
+      var remaining = 1, pool = 0;
+      for (i = 0; i < shares.length; i++) {
+        if (pinned.indexOf(i) !== -1) { remaining -= shares[i]; }
+        else { pool += shares[i]; }
+      }
+      for (i = 0; i < shares.length; i++) {
+        if (pinned.indexOf(i) === -1) { shares[i] = pool ? Math.max(remaining, 0) * shares[i] / pool : 0; }
+      }
+    }
+    return shares;
+  }
+
+  function probeMeasure() {
+    var probe = document.getElementById('__wprobe');
+    if (!probe) {
+      probe = document.createElement('span');
+      probe.id = '__wprobe';
+      probe.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:nowrap;visibility:hidden';
+      document.body.appendChild(probe);
+    }
+    return function (text, size, bold) {
+      probe.style.fontFamily = window.getComputedStyle(document.body).fontFamily;
+      probe.style.fontSize = size;
+      probe.style.fontWeight = bold ? '700' : '400';
+      probe.textContent = text || '';
+      return probe.getBoundingClientRect().width;
+    };
+  }
+
+  function balanceColumns(table) {
+    var head = table.querySelector('thead tr');
+    if (!head) { return; }
+    var count = head.children.length;
+    var bodyRow = table.querySelector('tbody tr');
+    var sampleCell = (bodyRow && bodyRow.children[0]) || head.children[0];
+    // القياس بخط الطباعة نفسه (11pt، و8.5/7pt في الجداول العريضة) مش بخط الشاشة
+    var printSize = table.classList.contains('xwide') ? '7pt'
+                  : (table.classList.contains('wide') ? '8.5pt' : '11pt');
+    var measure = probeMeasure();
+    var totalPx = table.getBoundingClientRect().width || table.clientWidth || 700;
+
+    var weights = [], mins = [], maxs = [], kinds = [];
+    for (var c = 0; c < count; c++) {
+      var headerText = (head.children[c].textContent || '').trim();
+      var values = [];
+      var widest = measure(headerText, printSize, true);
+      var longest = headerText.length;
+      var rows = table.querySelectorAll('tbody tr');
+      for (var r = 0; r < rows.length && r < 200; r++) {
+        var cell = rows[r].children[c];
+        if (!cell) { continue; }
+        var text = (cell.textContent || '').trim();
+        if (!text) { continue; }
+        values.push(text);
+        var width = measure(text, printSize, false);
+        if (width > widest) { widest = width; }
+        if (text.length > longest) { longest = text.length; }
+      }
+      var average = 0;
+      for (var v = 0; v < values.length; v++) { average += values[v].length; }
+      average = values.length ? average / values.length : 0;
+      var kind = columnKind(headerText, values);
+      var factor = kind === 'short' ? 0.55 : (kind === 'text' ? 1.35 : 1.0);
+      // الوزن من العرض المقاس فعلاً (مش عدد الحروف) عشان الخط العربي ما يتظلمش
+      weights.push(Math.max(0.7 * widest + 0.3 * measure(values[0] || headerText, printSize, false), 24) * factor);
+      kinds.push(kind);
+      mins.push(widest + 20);
+    }
+    var caps = { short: 0.16, text: 0.45, normal: 0.32 };
+    for (var m = 0; m < count; m++) {
+      maxs.push(Math.max(caps[kinds[m]] * totalPx, mins[m]));
+    }
+    // لو الحد الأدنى كله أكبر من عرض الصفحة، بنصغّر النسب بالتناسب
+    var minSum = 0, wSum = 0, i;
+    for (i = 0; i < count; i++) { minSum += mins[i]; wSum += weights[i]; }
+    if (minSum > totalPx && minSum > 0) {
+      var squeeze = totalPx / minSum;
+      for (i = 0; i < count; i++) { mins[i] *= squeeze; maxs[i] = Math.max(maxs[i] * squeeze, mins[i]); }
+    }
+    var shares = distribute(weights, mins, maxs);
+    var totalShare = 0;
+    for (i = 0; i < count; i++) { totalShare += shares[i]; }
+    var group = document.createElement('colgroup');
+    for (var g = 0; g < count; g++) {
+      var col = document.createElement('col');
+      col.style.width = (totalShare ? shares[g] / totalShare * 100 : 100 / count).toFixed(2) + '%';
+      group.appendChild(col);
+    }
+    balanced.push([table, table.style.tableLayout]);
+    table.style.tableLayout = 'fixed';
+    table.insertBefore(group, table.firstChild);
+  }
+
+  function balanceAll() {
+    restoreColumns();
+    var tables = document.querySelectorAll('table');
+    for (var i = 0; i < tables.length; i++) {
+      if (tables[i].classList.contains('no-balance')) { continue; }
+      balanceColumns(tables[i]);
+    }
+  }
+
+  function restoreColumns() {
+    for (var i = 0; i < balanced.length; i++) {
+      var table = balanced[i][0];
+      table.style.tableLayout = balanced[i][1];
+      var group = table.querySelector('colgroup');
+      if (group) { table.removeChild(group); }
+    }
+    balanced = [];
+  }
+
+  if (document.readyState !== 'loading') { fitTables(); }
+  else { document.addEventListener('DOMContentLoaded', fitTables); }
+  window.addEventListener('beforeprint', function () { fitTables(); balanceAll(); });
+  window.addEventListener('afterprint', restoreColumns);
+
+  /* الطباعة كلها بأرقام عربية-هندية زي تقارير الأكسس (تواريخ وأعداد)، والشاشة ما تتغيّرش */
+  var AR_DIGITS = ['\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'];
+  var DATE_CELL = /^\s*\d{1,2}\/\d{1,2}\/\d{4}(\s+\d{1,2}:\d{2})?\s*$/;
+  var NUMBER_CELL = /^\s*[-+]?\d[\d,]*(\.\d+)?\s*$/;
+  var TIME_CELL = /^\s*\d{1,2}:\d{2}(:\d{2})?\s*$/;
+  var arabized = [];
+  function arabizeDigits(text) {
+    return text.replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; });
+  }
+  function arabizeDates() {
+    arabized = [];
+    var cells = document.querySelectorAll('table td, table th');
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      if (cell.children.length) { continue; }
+      var text = cell.textContent;
+      if (!DATE_CELL.test(text) && !NUMBER_CELL.test(text) && !TIME_CELL.test(text)) { continue; }
+      var ltr = DATE_CELL.test(text) || TIME_CELL.test(text) || /^\s*[-+]/.test(text);
+      arabized.push([cell, text, cell.style.direction, cell.style.unicodeBidi]);
+      cell.textContent = arabizeDigits(text);
+      /* التاريخ والأرقام بالإشارة (+/-) بلاتيني معزول، عشان الإشارة تفضل قبل الرقم */
+      if (ltr) { cell.style.direction = 'ltr'; cell.style.unicodeBidi = 'isolate'; }
+    }
+  }
+  /* سطر العنوان والفترة فوق الجدول: أرقامه عربية-هندية برضه زي الأكسس */
+  function arabizeHead() {
+    var heads = document.querySelectorAll('.print-head, .print-date-line');
+    for (var i = 0; i < heads.length; i++) {
+      var nodes = heads[i].querySelectorAll('*');
+      var items = [heads[i]].concat(Array.prototype.slice.call(nodes));
+      for (var j = 0; j < items.length; j++) {
+        var node = items[j];
+        if (node.children.length) { continue; }
+        var text = node.textContent;
+        if (!/[0-9]/.test(text)) { continue; }
+        arabized.push([node, text, node.style.direction, node.style.unicodeBidi]);
+        node.textContent = arabizeDigits(text);
+      }
+    }
+  }
+  function restoreDates() {
+    for (var i = 0; i < arabized.length; i++) {
+      var item = arabized[i];
+      item[0].textContent = item[1];
+      item[0].style.direction = item[2] || '';
+      item[0].style.unicodeBidi = item[3] || '';
+    }
+    arabized = [];
+  }
+  window.addEventListener('beforeprint', function () { arabizeDates(); arabizeHead(); });
+  window.addEventListener('afterprint', restoreDates);
+})();
+</script>
+
+<script>
+/* قرار المستخدم ٢٠/١٢: «شيل الملاحظات اللي واخدة مساحة» — كل فقرة شرح (.notice)
+   بتتحول لتلميح صغير ⓘ بيتفتح بالضغط أو بالماوس، والنص ما ياخدش مساحة من الشاشة. */
+(function () {
+  function collapse(element) {
+    if (element.dataset.tipReady) { return; }
+    element.dataset.tipReady = '1';
+    var holder = document.createElement('span');
+    holder.className = 'tip-holder';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tip-btn';
+    button.title = 'تفاصيل';
+    button.textContent = 'ⓘ';
+    element.style.display = 'none';
+    button.addEventListener('click', function (event) {
+      event.preventDefault();
+      var box = this.nextSibling;
+      box.style.display = box.style.display === 'none' ? '' : 'none';
+    });
+    holder.appendChild(button);
+    element.parentNode.insertBefore(holder, element);
+    holder.parentNode.insertBefore(element, holder.nextSibling);
+  }
+  /* الفقرات الشرحية الطويلة (p.muted من غير أرقام) بتتحول تلميح صغير كمان */
+  function hideLongHelp() {
+    var paragraphs = document.querySelectorAll('main p.muted');
+    for (var i = 0; i < paragraphs.length; i++) {
+      var text = (paragraphs[i].textContent || '').trim();
+      if (text.length < 70) { continue; }
+      if (/[0-9٠-٩]/.test(text)) { continue; }
+      if (paragraphs[i].querySelector('input, select, button')) { continue; }
+      collapse(paragraphs[i]);
+    }
+  }
+  function hideNotices() {
+    hideLongHelp();
+    var notices = document.querySelectorAll('main .notice');
+    for (var i = 0; i < notices.length; i++) {
+      var notice = notices[i];
+      if (notice.dataset.tipReady) { continue; }
+      notice.dataset.tipReady = '1';
+      var holder = document.createElement('span');
+      holder.className = 'tip-holder';
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tip-btn';
+      button.title = 'تفاصيل';
+      button.textContent = 'ⓘ';
+      notice.style.display = 'none';
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        var box = this.nextSibling;
+        box.style.display = box.style.display === 'none' ? '' : 'none';
+      });
+      holder.appendChild(button);
+      notice.parentNode.insertBefore(holder, notice);
+      holder.parentNode.insertBefore(notice, holder.nextSibling);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', hideNotices);
+  } else { hideNotices(); }
+})();
+</script>
+  <script src="{{ url_for('static', filename='sort.js') }}" defer></script>
+</body>
+</html>

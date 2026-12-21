@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}سركي {{ doc.doc_date|day }}{% endblock %}
+{% block content %}
+<h1>سركي {% if doc.sarky_no %}رقم {{ doc.sarky_no }} · {% endif %}{{ doc.doc_date|day }} — {{ doc.address }}</h1>
+<p class="muted">{{ doc.note or '' }} · عدد الموظفين: {{ rows|length }}</p>
+{% if can_modify %}
+<div class="card">
+  <form method="post" action="{{ url_for('roster.edit_doc', doc_id=doc.id) }}" class="toolbar">
+    <div class="field"><label>رقم السركي</label><input type="text" name="sarky_no" value="{{ doc.sarky_no or '' }}"></div>
+    <div class="field"><label>التاريخ</label><input type="text" data-date name="doc_date" value="{{ (doc.doc_date or '')|day }}"></div>
+    <div class="field"><label>عنوان السركي</label><input type="text" name="address" value="{{ doc.address or '' }}"></div>
+    <div class="field"><label>ملاحظات</label><input type="text" name="note" value="{{ doc.note or '' }}"></div>
+    <button class="btn small">حفظ بيانات المستند</button>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('roster.add_entry', doc_id=doc.id) }}" class="toolbar">
+    <div class="field"><label>رقم الأداء</label>
+      <input type="text" name="employee_code" id="roster-code" list="emp-list" required autocomplete="off"></div>
+    <div class="field"><label>الاسم (بيتكتب من ملف الموظفين)</label>
+      <input type="text" name="employee_name" id="roster-name"></div>
+    <div class="field"><label>المنطقة</label>
+      <input type="text" id="roster-region" readonly placeholder="بتظهر من ملف الموظفين"></div>
+    <div class="field"><label>ملاحظات</label><input type="text" name="note"></div>
+    <button class="btn">إضافة</button>
+  </form>
+  <form method="post" action="{{ url_for('roster.import_entries', doc_id=doc.id) }}" enctype="multipart/form-data" class="toolbar">
+    <div class="field"><label>استيراد Excel (رقم_اداء، ملاحظات)</label><input type="file" name="file" accept=".xlsx"></div>
+    <button class="btn ghost">استيراد</button>
+    <a class="btn ghost" href="{{ url_for('roster.export', doc_id=doc.id, fmt='xlsx') }}">Excel</a>
+    <a class="btn ghost" href="{{ url_for('roster.export', doc_id=doc.id, fmt='pdf') }}">PDF</a>
+  </form>
+  {% endif %}
+  <datalist id="emp-list">{% for e in employees %}<option value="{{ e.code }}">{{ e.name }}</option>{% endfor %}</datalist>
+  <div class="muted" id="roster-lookup-status" style="min-height:18px"></div>
+</div>
+{% if can_edit %}
+<script>
+(function () {
+  var code = document.getElementById('roster-code');
+  var name = document.getElementById('roster-name');
+  var region = document.getElementById('roster-region');
+  var status = document.getElementById('roster-lookup-status');
+  if (!code) { return; }
+  var last = null, timer = null;
+  function lookup() {
+    var value = code.value.trim();
+    if (value === last) { return; }
+    last = value;
+    if (!value) { name.value = ''; region.value = ''; status.textContent = ''; return; }
+    status.textContent = 'بيدور على رقم الأداء...';
+    fetch('{{ url_for("entry.lookup") }}?code=' + encodeURIComponent(value))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.status === 'found') {
+          name.value = data.employee.name || '';
+          region.value = data.employee.region || '';
+          status.textContent = 'تم جلب الاسم والمنطقة من ملف الموظفين.';
+        } else if (data.status === 'ambiguous') {
+          status.textContent = 'أكتر من موظف بنفس الرقم (' + data.candidates.length +
+                               '). راجع رقم الأداء.';
+        } else {
+          name.value = '';
+          region.value = '';
+          status.textContent = 'الرقم ده مش موجود في ملف الموظفين — اكتب الاسم بنفسك.';
+        }
+      })
+      .catch(function () { status.textContent = ''; });
+  }
+  code.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(lookup, 250);
+  });
+  code.addEventListener('blur', lookup);
+})();
+</script>
+{% endif %}
+{% if can_edit %}
+{% if can_modify %}
+<div class="card" style="margin-bottom:10px">
+  <div class="toolbar" style="margin:0">
+    {% if doc.doc_date %}
+    <a class="btn gold" href="{{ url_for('roster.print_by_date', date=doc.doc_date) }}" target="_blank">
+      صادر إلى المركزية — طباعة ({{ doc.doc_date|day }})</a>
+    <span class="muted">بيطبع مستندات نفس تاريخ الإرسال، كل مستند في صفحته. نفس تقرير rep_new_sarky.</span>
+    {% else %}
+    <a class="btn gold" href="{{ url_for('roster.export', doc_id=doc.id, fmt='pdf') }}" target="_blank">
+      صادر إلى المركزية — طباعة المستند</a>
+    <span class="muted">تاريخ الإرسال مش مسجل، فالطباعة للمستند ده لوحده.</span>
+    {% endif %}
+    <a class="btn ghost" href="{{ url_for('roster.export', doc_id=doc.id, fmt='pdf') }}" target="_blank">PDF المستند</a>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:10px">
+  <form method="post" action="{{ url_for('roster.delete_doc', doc_id=doc.id) }}" class="toolbar"
+        style="margin:0" onsubmit="return confirm('حذف مستند السركي رقم {{ doc.sarky_no or "—" }} ومعاه {{ rows|length }} تكليف؟ بيروحوا المحذوفات ويرجعوا من هناك.');">
+    <input type="hidden" name="confirm" value="1">
+    <button class="btn ghost">حذف المستند (بيروح المحذوفات)</button>
+  </form>
+</div>
+{% endif %}
+<div class="card" style="margin-bottom:10px">
+  <form method="post" action="{{ url_for('roster.answer_all', doc_id=doc.id) }}" class="toolbar" style="margin:0"
+        onsubmit="return confirm('يختم «تم الرد» بتاريخ اليوم على كل تكليفات المستند اللي لسه ما اتردّتش؟');">
+    <button class="btn gold">تم التنفيذ — على تكليفات المستند</button>
+    <span class="muted">بيختم الرد وتاريخ اليوم، وتاريخ رد مكتوب قبل كده ما بيتغيّرش.</span>
+  </form>
+</div>
+{% endif %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>#</th>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}<th style="min-width:200px">تحديث</th><th></th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.nom }}</td>
+      {% for key, label in columns %}{% if key in ('employee_code','answer_date') %}<td class="ltr">{{ row[key]|ltr }}</td>{% else %}<td>{{ row[key] if row[key] is not none else '' }}</td>{% endif %}{% endfor %}
+      {% if can_edit %}
+      <td>
+        <form method="post" action="{{ url_for('roster.set_answer', doc_id=doc.id, entry_id=row.id) }}" class="inline">
+          <select name="answer">{% for a in answers %}<option value="{{ a }}" {{ 'selected' if row.answer == a }}>{{ a }}</option>{% endfor %}</select>
+          <input type="text" data-date name="answer_date" value="{{ (row.answer_date or '')|day }}" size="10">
+          <button class="btn small">حفظ</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('roster.delete_entry', doc_id=doc.id, entry_id=row.id) }}" class="inline"
+              onsubmit="return confirm('حذف الموظف من هذا السركي؟')">
+          <button class="btn small ghost">حذف</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ columns|length + 3 }}">لا يوجد موظفون بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

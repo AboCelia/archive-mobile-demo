@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}فحص أنواع السركي{% endblock %}
+{% block content %}
+<h1>فحص أسماء أنواع السركي <span class="muted">({{ total }} نوع)</span></h1>
+
+<div class="notice">
+  المقارنة بتوحّد الشكل بس: التطويل، والهمزات (أ إ آ ← ا)، والتاء المربوطة (ة ← ه)،
+  والياء (ى ← ي)، والمسافات. الاسم المخزَّن ما بيتغيرش لحد ما تعدّله بنفسك.
+  <br>مفيش دمج ولا حذف تلقائي. الحذف بيترفض لو فيه سجلات بتستخدم الاسم
+  (بيتفحص: {% for t, c in columns %}{{ t }}.{{ c }}{% if not loop.last %}، {% endif %}{% endfor %}).
+</div>
+
+{% for group in groups %}
+<div class="card">
+  <h2 style="margin-top:0">
+    مجموعة فيها {{ group.count }} صف
+    {% if group.identical %}<span class="badge no">متطابقة بالحرف</span>
+    {% else %}<span class="badge special">أسماء متشابهة</span>{% endif %}
+  </h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>الاسم المخزَّن</th><th>سجلات بتستخدم الاسم</th><th>تعديل الاسم</th><th>حذف</th></tr></thead>
+      <tbody>
+      {% for item in group['items'] %}
+        <tr>
+          <td>{{ item.id }}</td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.references }}</td>
+          <td>
+            {% if can_edit %}
+            <form method="post" action="{{ url_for('sarky_types.rename', type_id=item.id) }}" class="inline">
+              <input type="text" name="name" value="{{ item.name }}" style="min-width:220px">
+              <button class="btn small">حفظ</button>
+            </form>
+            {% endif %}
+          </td>
+          <td>
+            {% if can_edit %}
+            <form method="post" action="{{ url_for('sarky_types.delete', type_id=item.id) }}" class="inline"
+                  onsubmit="return confirm('تأكيد حذف «{{ item.name }}»؟')">
+              <button class="btn small red">حذف</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card"><p class="muted">مفيش أسماء متشابهة في أنواع السركي.</p></div>
+{% endfor %}
+
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name='sarky_types') }}">رجوع لأنواع السركي</a>
+</div>
+{% endblock %}

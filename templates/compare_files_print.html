@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}مقارنة ملفين — طباعة{% endblock %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 style="margin:0">مقارنة ملفين</h1>
+  <div class="muted">{{ old_name }} (قديم) مقابل {{ new_name }} (جديد)</div>
+  <div class="muted">الفروق بس — {{ rows|length }} فرق · المفتاح: {{ key_names }}</div>
+</div>
+<div class="toolbar" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  <a class="btn ghost small" href="{{ url_for('compare_files.export', token=token, fmt='xlsx') }}">Excel</a>
+  <a class="btn ghost small" href="{{ url_for('compare_files.export', token=token, fmt='pdf') }}">PDF</a>
+</div>
+<div class="table-wrap">
+<table class="print-table">
+  <thead><tr><th>المسلسل</th>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td class="num">{{ loop.index|ar }}</td>{% for cell in row %}<td{% if loop.index in (2, 4, 5) %} class="ltr"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not rows %}<p class="muted">مفيش فروق بين الملفين.</p>{% endif %}
+{% endblock %}

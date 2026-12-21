@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}تنظيف قاعدة البيانات{% endblock %}
+{% block content %}
+<h1>تنظيف قاعدة البيانات</h1>
+
+<div class="card">
+  <p class="muted" style="margin-top:0">
+    كل حاجة هنا <strong>وسم أو دمج صفوف مكررة</strong>، مش حذف بيانات: السجل اللي بيتحوّل
+    «نوع متغير» بيفضل بمعاملاته ومرفقاته، بس بيخرج من قايمة الموظفين وبيان الأعداد،
+    ويرجع بزرار من شاشة «أنواع المتغيرات».
+  </p>
+  <p>
+    الموظفون الحاليون: <strong>{{ employees|ar }}</strong> ·
+    أنواع المتغيرات: <strong>{{ variable_rows|ar }}</strong> ·
+    الأقسام: <strong>{{ departments|ar }}</strong>
+  </p>
+</div>
+
+<form method="post" action="{{ url_for('cleanup.run') }}">
+<div class="card">
+  <h2 style="margin-top:0">١) مرشحون لأنواع المتغيرات ({{ rows|length|ar }})</h2>
+  {% if rows %}
+  <p class="muted">المرشحين اللي اسمهم مطابق لقايمة tpl_employ. شيل علامة أي واحد مش نوع متغير.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:40px">تحويل</th><th>الكود</th><th>الاسم</th>
+        <th>معاملات</th><th>مرفقات</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><input type="checkbox" name="employee_ids" value="{{ row.id }}" checked></td>
+          <td class="ltr">{{ row.code }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.transactions|ar }}</td>
+          <td>{{ row.attachments|ar }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش مرشحين — كل الأنواع اتحوّلت خلاص.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">٢) تكرار الأقسام</h2>
+  <p>
+    {{ departments|ar }} صف في جدول الأقسام، فيهم <strong>{{ duplicate_rows|ar }}</strong> صف مكرر
+    في <strong>{{ group_total|ar }}</strong> مجموعة. الدمج بيحتفظ بأقل id، والمعاملات مربوطة
+    باسم القسم (نص) فمش بتتكسر.
+  </p>
+  <label style="display:flex; gap:8px; align-items:center">
+    <input type="checkbox" name="dedupe_departments" value="1" checked>
+    ادمج الأقسام المكررة
+  </label>
+  {% if groups %}
+  <div class="table-wrap" style="margin-top:10px">
+    <table>
+      <thead><tr><th>القسم</th><th>عدد الصفوف</th><th>الأسماء زي ما هي</th></tr></thead>
+      <tbody>
+      {% for group in groups %}
+        <tr><td>{{ group.label }}</td><td>{{ group.count|ar }}</td>
+          <td class="muted">{{ group.names|join(' · ') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">معروض أول {{ groups|length|ar }} مجموعة من {{ group_total|ar }}.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <button class="btn gold">نفّذ التنظيف</button>
+  <a class="btn ghost" href="{{ url_for('settings') }}">رجوع للإعدادات</a>
+</div>
+</form>
+{% endblock %}

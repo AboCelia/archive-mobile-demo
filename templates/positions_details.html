@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}أسماء الصندوق — {{ box_name }}{% endblock %}
+{% block content %}
+<h1>{{ box_name }} <span class="muted">— {{ region }}{% if department %} · {{ department }}{% endif %}</span></h1>
+
+<div class="card">
+  <div class="toolbar" style="justify-content:space-between">
+    <div>
+      <strong>{{ people|length|ar }}</strong> <span class="muted">موظف محسوب في الصندوق ده</span>
+      {% if approved %}<span class="muted">· العدد المعتمد المدخل: {{ approved|ar }}</span>{% endif %}
+    </div>
+    <div class="toolbar" style="margin:0">
+      <a class="btn small" href="{{ url_for('positions.details_export', fmt='xlsx', region=region, department=department, level=level) }}">تصدير Excel</a>
+      <a class="btn small" href="{{ url_for('positions.details_export', fmt='pdf', region=region, department=department, level=level) }}">تصدير PDF</a>
+      <a class="btn small ghost" href="{{ url_for('positions.index', region=region) }}">رجوع للصناديق</a>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  {% if people %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>الوظيفة</th><th>المنطقة</th>
+                 <th>التبعية الفنية</th><th>المستوى</th></tr></thead>
+      <tbody>
+      {% for person in people %}
+        <tr>
+          <td class="ltr">{{ person.employee_code }}</td>
+          <td>{{ person.employee_name }}</td>
+          <td>{{ person.job_title or '—' }}</td>
+          <td>{{ person.region or '—' }}</td>
+          <td>{{ person.technical_dep or '—' }}</td>
+          <td class="muted">{{ person.level_name or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش موظف محسوب في الصندوق ده — العدد مشغولش حد.</p>
+  {% endif %}
+  <p class="muted" style="margin-top:10px">الأسماء بتيجي من ملف الموظفين بالمسمّى الوظيفي
+    (ونفس ربط المسمّيات المستخدم في الشاشة)، ولو الصندوق ليه فرعي بيتضم اللي فيه كمان
+    لأن الإجمالي بيجمعهم.</p>
+</div>
+{% endblock %}

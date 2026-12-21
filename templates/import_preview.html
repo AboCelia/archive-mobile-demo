@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}معاينة الاستيراد{% endblock %}
+{% block content %}
+<h1>معاينة الاستيراد — لم يُكتب شيء بعد</h1>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ total|ar }}</div><div class="lbl">إجمالي الصفوف</div></div>
+    <div class="stat"><div class="num">{{ ok|length|ar }}</div><div class="lbl">جديد سليم</div></div>
+    <div class="stat"><div class="num">{{ update|length|ar }}</div><div class="lbl">موجود بنفس رقم الأداء</div></div>
+    <div class="stat"><div class="num">{{ blocked|length|ar }}</div><div class="lbl">موقوف للمراجعة</div></div>
+  </div>
+  {% if unknown %}
+  <p class="muted">أعمدة لم يتم التعرف عليها وتم تجاهلها: {{ unknown|join('، ') }}</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">طريقة الكتابة: تحديث وإضافة، بدون حذف</h2>
+  <form method="post" action="{{ url_for('employees.import_confirm') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <ul>
+      <li><strong>{{ update|length }}</strong> موظف موجود بنفس رقم الأداء: <strong>هيتحدث</strong>
+          بالبيانات الجديدة من الملف (كل الأعمدة اللي في الملف).</li>
+      <li><strong>{{ ok|length }}</strong> موظف جديد: <strong>هيتضاف</strong>.</li>
+      <li><strong>{{ blocked|length }}</strong> صف موقوف: <strong>مش هيتكتب</strong>، وسببه تحت.</li>
+      <li>الموظفون الموجودون في البرنامج ومش في الملف: <strong>ما بيتحذفوش وما بيتغيروش</strong> —
+          الاستيراد مش بيحذف حد.</li>
+    </ul>
+    <button class="btn">تنفيذ الاستيراد</button>
+    <a class="btn ghost" href="{{ url_for('employees.list_view') }}">إلغاء</a>
+  </form>
+</div>
+
+{% if blocked %}
+<div class="card">
+  <h2 style="margin-top:0">صفوف موقوفة — لن تُكتب</h2>
+  <div class="table-wrap" style="max-height:45vh">
+    <table>
+      <thead><tr><th>صف الملف</th><th>رقم الأداء</th><th>الاسم</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for rec, reason in blocked[:300] %}
+        <tr><td>{{ rec._row }}</td><td>{{ rec.code or '—' }}</td><td>{{ rec.name or '—' }}</td><td>{{ reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if blocked|length > 300 %}<p class="muted">يُعرض أول 300 صف فقط.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if update %}
+<div class="card">
+  <h2 style="margin-top:0">سجلات موجودة سيتم تحديثها (إن اخترت وضع التحديث)</h2>
+  <div class="table-wrap" style="max-height:35vh">
+    <table>
+      <thead><tr><th>صف الملف</th><th>رقم الأداء</th><th>الاسم</th></tr></thead>
+      <tbody>
+      {% for rec in update[:200] %}
+        <tr><td>{{ rec._row }}</td><td>{{ rec.code }}</td><td>{{ rec.name }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

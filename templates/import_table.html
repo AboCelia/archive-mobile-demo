@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ info.title }}{% endblock %}
+{% block content %}
+<h1>{{ info.title }}</h1>
+
+<div class="card">
+  <form method="post" action="{{ url_for('imports_ui.preview', entity=entity) }}"
+        enctype="multipart/form-data" class="toolbar">
+    <div class="field" style="flex:2">
+      <label>ملف Excel (xlsx) — الأعمدة: {{ info.columns }}</label>
+      <input type="file" name="file" accept=".xlsx" required>
+    </div>
+    <button class="btn">معاينة قبل الإضافة</button>
+    <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name=entity) }}">رجوع للقائمة</a>
+    {% if entity == 'archive_images' %}
+    <a class="btn ghost" href="{{ url_for('imports_ui.image_report') }}">صور مش مربوطة بسجل</a>
+    <a class="btn ghost" href="{{ url_for('imports_ui.image_disk_report') }}">مرفقات مش موجودة على القرص</a>
+    {% endif %}
+  </form>
+  <p class="muted">الاستيراد إضافة فقط: لا يحدّث سجلًا موجودًا ولا يدمج صفوفًا. المكرر والناقص يظهران في المعاينة ولا يُضافان.</p>
+</div>
+
+{% if preview %}
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ total|ar }}</div><div class="lbl">إجمالي الصفوف</div></div>
+    <div class="stat"><div class="num">{{ ok|length|ar }}</div><div class="lbl">جاهز للإضافة</div></div>
+    <div class="stat"><div class="num">{{ blocked|length|ar }}</div><div class="lbl">لن يُضاف</div></div>
+  </div>
+  {% if unknown %}<p class="muted">أعمدة غير معروفة: {{ unknown|join('، ') }}</p>{% endif %}
+  <form method="post" action="{{ url_for('imports_ui.confirm', entity=entity) }}" class="toolbar">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button class="btn">إضافة {{ ok|length }} صفًا</button>
+    <a class="btn ghost" href="{{ url_for('imports_ui.page', entity=entity) }}">إلغاء</a>
+  </form>
+</div>
+
+{% if blocked %}
+<div class="card">
+  <h2 style="margin-top:0">صفوف لن تُضاف ({{ blocked|length }})</h2>
+  <div class="table-wrap" style="max-height:45vh">
+    <table>
+      <thead><tr><th>صف الملف</th><th>المفتاح</th><th>الاسم</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for rec, reason in blocked[:300] %}
+        <tr>
+          <td>{{ rec._row }}</td>
+          <td>{{ rec.code or rec.employee_code or '—' }}</td>
+          <td>{{ rec.name or rec.employee_name or '—' }}</td>
+          <td>{{ reason }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

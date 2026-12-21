@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}نتيجة التسجيل{% endblock %}
+{% block content %}
+<h1>نتيجة تسجيل الدفعة</h1>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ created|length|ar }}</div><div class="lbl">سجل اتسجل</div></div>
+    <div class="stat"><div class="num">{{ skipped|length|ar }}</div><div class="lbl">رقم اتخطى</div></div>
+  </div>
+  <p class="muted" style="margin-top:12px">
+    {% if kind == 'decision' %}
+      البيانات المشتركة: {{ shared.decision_type or 'بدون نوع' }} —
+      رقم القرار: {{ shared.decision_no or '—' }} —
+      من {{ shared.from_date|ltr or '—' }}{% if shared.to_date %} إلى {{ shared.to_date|day|ltr }}{% endif %}
+      {% if shared.notes %} — ملاحظات: {{ shared.notes }}{% endif %}
+    {% else %}
+      البيانات المشتركة: {{ shared.direction or '—' }} —
+      {{ shared.department or 'بدون قسم' }} — {{ shared.subject or 'بدون موضوع' }} —
+      رقم القرار: {{ shared.decision_no or '—' }} — من {{ shared.from_date|ltr or '—' }}
+      {% if end_date %} إلى {{ end_date|day|ltr }}{% endif %} — الرد: {{ shared.answer or '—' }}
+      {% if shared.date_answer %} ({{ shared.date_answer|day|ltr }}){% endif %}
+    {% endif %}
+  </p>
+  {% if file_names %}
+  <p class="muted">{{ file_names|length }} مرفق اتحفظوا مرة واحدة ومربوطين بكل السجلات اللي اتسجلت:
+    {{ file_names|join('، ') }}</p>
+  {% endif %}
+  {% if rejected_files %}
+  <p class="muted">واترفض: {% for item in rejected_files %}{{ item.name }} ({{ item.reason }}){% if not loop.last %}، {% endif %}{% endfor %}</p>
+  {% endif %}
+</div>
+
+{% if created %}
+<div class="card">
+  <h2 style="margin-top:0">السجلات اللي اتسجلت</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th></th></tr></thead>
+      <tbody>
+      {% for row in created %}
+        <tr>
+          <td>{{ row.code }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.region }}</td>
+          <td><a class="btn small" href="{{ url_for('crud.edit_view', entity_name='transactions', row_id=row.id) }}">فتح</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if skipped %}
+<div class="card">
+  <h2 style="margin-top:0">أرقام اتخطت (متسجلش ليها حاجة)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for row in skipped %}
+        <tr><td>{{ row.code }}</td><td>{{ row.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="toolbar">
+  <a class="btn" href="{{ url_for('entry.entry') }}">تسجيل دفعة تانية</a>
+  <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name=entity) }}">
+    {{ 'قائمة القرارات' if kind == 'decision' else 'قائمة المعاملات' }}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}السيرة الذاتية — {{ row.name }}{% endblock %}
+{% block content %}
+<style>
+  .cv-screen{max-width:900px; margin:0 auto}
+  .cv-toolbar{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px}
+  .cv-paper{background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+    box-shadow:0 2px 10px rgba(0,0,0,.08); direction:rtl}
+  .cv-head{background:#2e5a52; color:#fff; padding:18px 22px; display:flex; gap:18px; align-items:center}
+  .cv-head .cv-name{font-size:30px; font-weight:800; margin:0 0 6px}
+  .cv-head .cv-sub{font-size:13px; opacity:.92; line-height:1.6}
+  .cv-photo{width:104px; height:104px; border-radius:50%; object-fit:cover; border:3px solid #fff;
+    background:#e9f0ee; flex:0 0 auto}
+  .cv-body{display:grid; grid-template-columns:230px 1fr}
+  .cv-side{background:#2e5a52; color:#fff; padding:14px 14px 20px}
+  .cv-side h3{margin:14px 0 6px; font-size:13px; text-align:center; border:1.5px solid #fff;
+    border-radius:14px; padding:3px 6px; font-weight:700}
+  .cv-side ul{margin:0; padding-inline-start:16px; font-size:12px; line-height:1.7}
+  .cv-side .cv-contact{font-size:12px; line-height:1.9; word-break:break-word}
+  .cv-main{padding:16px 20px; display:flex; flex-direction:column; justify-content:space-between;
+    min-height:auto}
+  .cv-main h2{background:#2e5a52; color:#fff; font-size:15px; border-radius:14px; padding:5px 10px;
+    margin:14px 0 8px; text-align:center}
+  .cv-main h2:first-child{margin-top:0}
+  .cv-exp{margin:0 0 10px; font-size:13.5px; line-height:1.75}
+  .cv-exp .cv-exp-title{font-weight:700}
+  .cv-exp .cv-exp-meta{color:#4a5a57}
+  .cv-skills{display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; font-size:12px; margin:0;
+    padding-inline-start:16px}
+  .cv-empty{color:#8a9691; font-size:12px}
+  .cv-facts{width:100%; border-collapse:collapse; font-size:12.5px; margin:0}
+  .cv-facts th{width:22%; text-align:right; color:#7b8a86; font-weight:600; font-size:10.5px;
+    padding:2px 6px 0; background:transparent; border:0}
+  .cv-facts td{width:28%; text-align:right; padding:0 6px 8px; border:0; font-weight:700;
+    font-size:13px; color:#1c2434}
+  .cv-edit{margin-top:14px}
+  .cv-edit textarea{min-height:60px}
+  @media print{
+    @page{size:A4; margin:0}
+    body{background:#fff}
+    .topbar,.footer,.cv-toolbar,.cv-edit,.flash{display:none !important}
+    .container{margin:0; padding:0}
+    .cv-paper{border:0; border-radius:0; box-shadow:none}
+    .cv-body{grid-template-columns:30% 70%; min-height:calc(297mm - 40mm)}
+    .cv-main{min-height:calc(297mm - 46mm)}
+    .cv-head,.cv-side,.cv-main h2{-webkit-print-color-adjust:exact; print-color-adjust:exact}
+    .cv-main h2{break-after:avoid}
+    .cv-exp{break-inside:avoid}
+  }
+</style>
+<div class="cv-screen">
+  <div class="cv-toolbar">
+    <a class="btn small" href="{{ url_for('employees.cv_pdf_view', key=row.code) }}" target="_blank">PDF</a>
+    <button class="btn small gold" onclick="window.print()">طباعة A4</button>
+    <a class="btn small ghost" href="{{ url_for('employees.cv_edit', key=row.code) }}">تعديل الأقسام الاختيارية</a>
+    <a class="btn small ghost" href="{{ url_for('employees.view_view', emp_id=row.id) }}">ملف الموظف</a>
+  </div>
+  <div class="cv-paper">
+    <div class="cv-head">
+      {% if has_photo %}
+      <img class="cv-photo" src="{{ url_for('employees.photo', emp_id=row.id) }}" alt="{{ row.name }}">
+      {% else %}
+      <div class="cv-photo" style="display:flex; align-items:center; justify-content:center;
+        color:#2e5a52; font-size:34px; font-weight:800">{{ (row.name or '؟')[:1] }}</div>
+      {% endif %}
+      <div>
+        <div class="cv-name">{{ row.name }}</div>
+        <div class="cv-sub">
+          {{ row.job_title or '—' }}{% if row.department %} — {{ row.department }}{% endif %}
+          {% if row.region %} · {{ row.region }}{% endif %}
+          {% if sections.summary %}<br>{{ sections.summary }}{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="cv-body">
+      <div class="cv-side">
+        <h3>بيانات الاتصال</h3>
+        <div class="cv-contact">
+          {% if row.mobile %}<div>📞 <span dir="ltr">{{ row.mobile }}</span></div>{% endif %}
+          {% if row.home_phone %}<div>☎ <span dir="ltr">{{ row.home_phone }}</span></div>{% endif %}
+          {% if row.address %}<div>📍 {{ row.address }}</div>{% endif %}
+          {% if row.city %}<div>{{ row.city }}{% if row.governorate %} — {{ row.governorate }}{% endif %}</div>{% endif %}
+          {% if not (row.mobile or row.home_phone or row.address or row.city) %}
+          <div class="cv-empty">مفيش بيانات اتصال مسجلة</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="cv-main">
+        <h2>بيانات الموظف</h2>
+        <table class="cv-facts">
+          <tr><th>الاسم</th><td>{{ row.name }}</td>
+              <th>رقم الأداء</th><td>{{ row.code }}</td></tr>
+          <tr><th>تاريخ الميلاد</th><td>{{ row.birth_date|day or '—' }}</td>
+              <th>الرقم القومي</th><td>{{ row.national_id or '—' }}</td></tr>
+          <tr><th>الموبايل</th><td>{{ row.mobile or '—' }}</td>
+              <th>تليفون المنزل</th><td>{{ row.home_phone or '—' }}</td></tr>
+          <tr><th>العنوان</th><td>{{ row.address or '—' }}</td>
+              <th>المدينة / المحافظة</th>
+              <td>{{ row.city or '—' }}{% if row.governorate %} — {{ row.governorate }}{% endif %}</td></tr>
+        </table>
+
+        <h2>البيانات الوظيفية</h2>
+        <table class="cv-facts">
+          <tr><th>الوظيفة</th><td>{{ row.job_title or '—' }}</td>
+              <th>القسم</th><td>{{ row.department or '—' }}</td></tr>
+          <tr><th>التبعية الفنية</th><td>{{ row.technical_dep or row.department or '—' }}</td>
+              <th>المنطقة</th><td>{{ row.region or '—' }}</td></tr>
+          <tr><th>الموقع</th><td>{{ row.site or '—' }}</td>
+              <th>المستوى</th><td>{{ row.level or '—' }}</td></tr>
+          <tr><th>تاريخ التعيين</th><td>{{ row.hire_date|day or '—' }}</td>
+              <th>بداية الخبرة</th><td>{{ row.experience_start|day or '—' }}</td></tr>
+          <tr><th>آخر ترقية</th><td>{{ row.last_promotion_date|day or '—' }}</td>
+              <th>الوظائف</th><td>{{ row.job_code_title or '—' }}</td></tr>
+        </table>
+
+        <h2>المؤهل والتعليم</h2>
+        <table class="cv-facts">
+          <tr><th>المؤهل</th><td>{{ row.qual or row.qual_type or '—' }}</td>
+              <th>التخصص</th><td>{{ row.specialization or '—' }}</td></tr>
+          <tr><th>الجامعة</th><td>{{ row.university or '—' }}</td>
+              <th>سنة التخرج</th><td>{{ row.grad_year|ar if row.grad_year else '—' }}</td></tr>
+        </table>
+
+        <h2>الخبرة العملية</h2>
+        {% if experience %}
+          {% for item in experience[:12] %}
+          <div class="cv-exp">
+            <div class="cv-exp-title">{{ item.title }}</div>
+            <div class="cv-exp-meta">
+              {{ item.start|day }}{% if item.end %} — {{ item.end|day }}{% else %} — حتى الآن{% endif %}
+              {% if item.place %} · {{ item.place }}{% endif %}
+              {% if item.no %} · قرار {{ item.no }}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="cv-empty">مفيش معاملات أو قرارات مسجلة للموظف ده.</p>
+        {% endif %}
+
+        {% if sections.courses %}
+        <h2>الدورات</h2>
+        <ul class="cv-skills">
+          {% for line in sections.courses.splitlines() if line.strip() %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if sections.languages %}
+        <h2>اللغات</h2>
+        <ul class="cv-skills">
+          {% for line in sections.languages.splitlines() if line.strip() %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if sections.skills %}
+        <h2>أبرز المهارات</h2>
+        <ul class="cv-skills">
+          {% for line in sections.skills.splitlines() if line.strip() %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card cv-edit" style="display:none">
+    <h2 style="margin-top:0">أقسام السيرة الذاتية (اختيارية — بتظهر لو فيها محتوى)</h2>
+    <form method="post" action="{{ url_for('employees.cv_save', key=row.code) }}">
+      <div class="grid">
+        <div class="field"><label>نبذة قصيرة تحت الاسم</label>
+          <textarea name="summary">{{ sections.summary }}</textarea></div>
+        <div class="field"><label>الدورات (سطر لكل دورة)</label>
+          <textarea name="courses">{{ sections.courses }}</textarea></div>
+        <div class="field"><label>اللغات (سطر لكل لغة)</label>
+          <textarea name="languages">{{ sections.languages }}</textarea></div>
+        <div class="field"><label>المهارات (سطر لكل مهارة)</label>
+          <textarea name="skills">{{ sections.skills }}</textarea></div>
+      </div>
+      <button class="btn">حفظ الأقسام</button>
+      {% if saved %}<span class="muted">اتحفظت.</span>{% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}فرق التجميعي — طباعة{% endblock %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 style="margin:0">فرق التجميعي</h1>
+  <div class="muted">
+    {{ old_name }} (قديم) مقابل {{ new_name }} (جديد) ·
+    {{ totals.employees }} موظف في الملفين · فيهم فرق {{ totals.changed }} ·
+    المعروض {{ rows|length }} صف
+  </div>
+</div>
+<div class="toolbar noprint" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  <a class="btn ghost small" href="{{ url_for('differences.live_export', fmt='xlsx', token=request.args.get('token')) }}">Excel</a>
+  <a class="btn ghost small" href="{{ url_for('differences.live_export', fmt='pdf', token=request.args.get('token')) }}">PDF</a>
+</div>
+<div class="table-wrap">
+<table class="print-table">
+  <thead><tr><th>المسلسل</th><th>رقم الأداء</th><th>الاسم</th>
+    {% for field in fields %}<th>{{ field }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td class="num">{{ loop.index|ar }}</td><td class="ltr">{{ row.employee_code }}</td><td>{{ row.name }}</td>
+      {% for field in fields %}
+        {% set value = row.differences[field] %}
+        <td class="ltr">{% if value|abs > 0.001 %}{{ '%+.2f' % value }}{% else %}—{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not rows %}<p class="muted">مفيش فروق بين الملفين — كل الأرقام زي بعضها.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}مرفقات السجل{% endblock %}
+{% block content %}
+<h1>مرفقات السجل</h1>
+
+<div class="card">
+  <p>
+    <strong>{{ entity.title }}</strong> —
+    رقم الأداء <span class="ltr">{{ record_code or '—' }}</span>
+    {% if record_name %} · {{ record_name }}{% endif %}
+  </p>
+  <div class="toolbar">
+    <a class="btn ghost" href="{{ url_for('records.edit_record', row_id=row_id, kind=entity_name) }}">فتح السجل</a>
+    <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name=entity_name) }}">القائمة</a>
+    {% if files %}
+    <a class="btn ghost" href="{{ url_for('crud.open_files_folder', entity_name=entity_name, row_id=row_id) }}">
+      فتح مكان المرفقات</a>
+    {% else %}
+    <span class="btn ghost" style="opacity:.5; cursor:not-allowed"
+          title="مفيش مرفقات على السجل ده">فتح مكان المرفقات</span>
+    {% endif %}
+  </div>
+  <p class="muted" style="margin:8px 0 0">
+    «فتح مكان المرفقات» بيفتح فولدر السجل على الجهاز (مجلد الموظف/القسم/التاريخ).
+    لو النظام مش ويندوز، بيظهر المسار نصًا عشان تنسخه.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">الملفات ({{ files|length }})</h2>
+  {% if images %}
+  <div class="gallery" id="gallery" data-count="{{ images|length }}">
+    <div class="gallery-stage">
+      <button type="button" class="gallery-nav" id="gal-prev" aria-label="السابق">‹</button>
+      <a id="gal-link" href="{{ url_for('employees.view_file', file_id=images[0]['id']) }}" target="_blank">
+        <img id="gal-img" src="{{ url_for('employees.view_file', file_id=images[0]['id']) }}"
+             alt="{{ images[0]['original_name'] }}">
+      </a>
+      <button type="button" class="gallery-nav" id="gal-next" aria-label="التالي">›</button>
+    </div>
+    <div class="gallery-info">
+      <span class="file-name" id="gal-name">{{ images[0]['original_name'] }}</span>
+      <span class="muted" id="gal-meta">{{ images[0]['size_text'] }}</span>
+      <span class="badge" id="gal-counter">١ من {{ images|length }}</span>
+      <a class="btn small" id="gal-download"
+         href="{{ url_for('employees.download_file', file_id=images[0]['id']) }}">تنزيل الصورة</a>
+    </div>
+    {% if images|length > 1 %}
+    <div class="gallery-thumbs">
+      {% for f in images %}
+      <button type="button" class="gallery-thumb{{ ' active' if loop.first }}"
+              data-index="{{ loop.index0 }}"
+              data-src="{{ url_for('employees.view_file', file_id=f['id']) }}"
+              data-name="{{ f['original_name'] }}" data-size="{{ f['size_text'] }}"
+              data-view="{{ url_for('employees.view_file', file_id=f['id']) }}"
+              data-download="{{ url_for('employees.download_file', file_id=f['id']) }}">
+        <img src="{{ url_for('employees.view_file', file_id=f['id']) }}" alt="{{ f['original_name'] }}">
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <script>
+  (function () {
+    var gallery = document.getElementById('gallery');
+    if (!gallery) { return; }
+    var thumbs = Array.prototype.slice.call(gallery.querySelectorAll('.gallery-thumb'));
+    var img = document.getElementById('gal-img');
+    var link = document.getElementById('gal-link');
+    var name = document.getElementById('gal-name');
+    var meta = document.getElementById('gal-meta');
+    var counter = document.getElementById('gal-counter');
+    var download = document.getElementById('gal-download');
+    var total = thumbs.length || 1;
+    var current = 0;
+    var arabic = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+    function digits(value) {
+      return String(value).split('').map(function (d) { return arabic[+d] || d; }).join('');
+    }
+    function show(index) {
+      if (!thumbs.length) { return; }
+      current = (index + total) % total;
+      var thumb = thumbs[current];
+      img.src = thumb.dataset.src;
+      img.alt = thumb.dataset.name;
+      link.href = thumb.dataset.view;
+      name.textContent = thumb.dataset.name;
+      meta.textContent = thumb.dataset.size;
+      download.href = thumb.dataset.download;
+      counter.textContent = digits(current + 1) + ' من ' + digits(total);
+      thumbs.forEach(function (item, position) {
+        item.classList.toggle('active', position === current);
+      });
+    }
+    var prev = document.getElementById('gal-prev');
+    var next = document.getElementById('gal-next');
+    if (prev) { prev.addEventListener('click', function () { show(current - 1); }); }
+    if (next) { next.addEventListener('click', function () { show(current + 1); }); }
+    thumbs.forEach(function (thumb, position) {
+      thumb.addEventListener('click', function () { show(position); });
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowRight') { show(current - 1); }
+      if (event.key === 'ArrowLeft') { show(current + 1); }
+    });
+  })();
+  </script>
+  {% endif %}
+
+  {% if files %}
+  <div class="files-grid">
+    {% for f in files if f['kind'] != 'image' or not f['exists'] %}
+    <div class="file-tile">
+      {% if f['kind'] == 'image' and f['exists'] %}
+      <a href="{{ url_for('employees.view_file', file_id=f['id']) }}" target="_blank">
+        <img src="{{ url_for('employees.view_file', file_id=f['id']) }}" alt="{{ f['original_name'] }}">
+      </a>
+      {% elif f['kind'] == 'pdf' and f['exists'] %}
+      <a class="file-placeholder" href="{{ url_for('employees.view_file', file_id=f['id']) }}" target="_blank">
+        PDF — اضغط للفتح
+      </a>
+      {% else %}
+      <div class="file-placeholder">{{ f['kind_label'] }}</div>
+      {% endif %}
+      <div class="file-meta">
+        <a href="{{ url_for('employees.view_file', file_id=f['id']) }}" target="_blank"
+           class="file-name">{{ f['original_name'] }}</a>
+        <div class="muted">{{ f['kind_label'] }} · {{ f['size_text'] }} · {{ f['added_at']|ltr }}</div>
+        {% if not f['exists'] %}<span class="badge no">مش موجود على القرص</span>{% endif %}
+      </div>
+      <div class="toolbar" style="margin:8px 0 0">
+        <a class="btn small" href="{{ url_for('employees.view_file', file_id=f['id']) }}"
+           target="_blank">فتح بالحجم الكامل</a>
+        <form method="post" class="inline"
+              action="{{ url_for('crud.record_file_delete', entity_name=entity_name, row_id=row_id, file_id=f['id']) }}">
+          <button class="btn small ghost">حذف من السجل</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">مفيش مرفقات على السجل ده.</p>
+  {% endif %}
+</div>
+
+{% if legacy_images %}
+<div class="card">
+  <h2 style="margin-top:0">صور السجل القديمة (من الأكسس)</h2>
+  <p class="muted" style="margin-top:0">
+    <strong>{{ legacy_images|length|ar }}</strong> صورة مربوطة بالسجل ده بنفس
+    رقم الأداء + القسم + رقم السجل.
+  </p>
+  <div class="files-grid">
+    {% for photo in legacy_images %}
+    <div class="file-tile">
+      {% if photo.exists %}
+      <a href="{{ url_for('employees.archive_image_view', file_id=photo.id) }}" target="_blank">
+        <img src="{{ url_for('employees.archive_image_view', file_id=photo.id) }}" alt="{{ photo.name }}"></a>
+      {% else %}
+      <div class="file-placeholder">مش موجودة على القرص</div>
+      {% endif %}
+      <div class="file-meta">
+        <span class="file-name">{{ photo.name }}</span>
+        <div class="muted">{{ photo.department or 'بدون قسم' }} · {{ photo.size_text }}</div>
+        {% if not photo.exists %}
+        <div class="muted" style="font-size:12px">المسار القديم: <span class="ltr">{{ photo.path_original }}</span></div>
+        {% endif %}
+      </div>
+      {% if photo.exists %}
+      <div class="toolbar" style="margin:8px 0 0">
+        <a class="btn small" href="{{ url_for('employees.archive_image_view', file_id=photo.id) }}"
+           target="_blank">فتح بالحجم الكامل</a>
+        <a class="btn small ghost" href="{{ url_for('employees.archive_image_download', file_id=photo.id) }}">تنزيل</a>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">إضافة مرفقات</h2>
+  <form method="post" enctype="multipart/form-data"
+        action="{{ url_for('crud.record_files_view', entity_name=entity_name, row_id=row_id) }}">
+    <div class="field">
+      <label>الملفات</label>
+      <input type="file" name="files" multiple
+             accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx">
+    </div>
+    <p class="muted">{{ limits }}</p>
+    <p class="muted">لو حذفت ملف من سجل ولسه سجل تاني بيستخدمه، الملف بيفضل موجود للسجل التاني.</p>
+    <button class="btn">إضافة</button>
+  </form>
+</div>
+{% endblock %}

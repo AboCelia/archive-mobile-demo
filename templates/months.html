@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}الشهور المحفوظة{% endblock %}
+{% block content %}
+<h1>الشهور المحفوظة</h1>
+<div class="notice">
+  كل حفظ للشهر بيعمل <strong>لقطة</strong> مستقلة: الملخص المحسوب وكل أكواد التفريغي وقت الحفظ.
+  تغيير البيانات بعد كده مبيغيّرش اللقطة، فالمحفوظ هو اللي اتراجع واتعتمد بالظبط.
+  <br>الحفظ نفسه بيتم من شاشة «مراجعة المتغيرات الشهرية» — الشاشة دي للرجوع لأي شهر محفوظ.
+</div>
+
+<div class="card">
+  <form method="post" action="{{ url_for('months.save') }}" class="toolbar">
+    <div class="field"><label>الشهر</label><input type="month" name="month" value="{{ month }}"></div>
+    <div class="field"><label>ملاحظة</label><input type="text" name="title" placeholder="اعتماد مراجعة الشهر"></div>
+    <button class="btn gold">حفظ بالشهر</button>
+    <a class="btn ghost" href="{{ url_for('differences.index') }}">مراجعة المتغيرات الشهرية</a>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">المحفوظ ({{ months|length }})</h2>
+  {% if months %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>الشهر</th><th>الإصدار</th><th>الملاحظة</th><th>موظفين</th><th>أكواد يوم</th><th>اتحفظ</th><th>بواسطة</th><th></th></tr></thead>
+    <tbody>
+    {% for item in months %}
+      <tr>
+        <td class="num">{{ item.work_month }}</td>
+        <td class="num">{{ item.version }}</td>
+        <td>{{ item.title }}</td>
+        <td class="num">{{ item.employees }}</td>
+        <td class="num">{{ item.code_days }}</td>
+        <td class="num">{{ item.saved_at|day }}</td>
+        <td>{{ item.saved_by }}</td>
+        <td><a class="btn small" href="{{ url_for('months.view', snapshot_id=item.id) }}">افتح</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش شهور محفوظة لسه.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}{{ entity.title }}{% endblock %}
+{% block content %}
+<h1>{{ entity.title }} <span class="muted">({{ total }} سجل)</span></h1>
+{% if due_label %}
+<div class="notice">
+  الفلتر: <b>{{ due_label }}</b> — الأرقام دي هي نفس السجلات اللي بتعدّها الشاشة الرئيسية.
+  <a href="{{ url_for('crud.list_view', entity_name=entity_name) }}">إلغاء الفلتر</a>
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:1">
+      <label>بحث عام</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="أي جزء من السجل">
+    </div>
+    {% for column, label in entity.get('search_fields', []) %}
+    <div class="field"><label>{{ label }}</label>
+      <input type="text" name="s_{{ column }}" value="{{ search_values.get(column, '') }}"
+             placeholder="{{ label }}"></div>
+    {% endfor %}
+    {% if has_decision and not has_decision_box %}
+    <div class="field"><label>رقم القرار</label>
+      <input type="text" name="d_no" value="{{ d_no }}" placeholder="رقم القرار" class="ltr"></div>
+    {% endif %}
+    {% for column, label in entity.get('filters', []) %}
+    <div class="field"><label>{{ label }}</label>
+      <select name="f_{{ column }}">
+        <option value="">الكل</option>
+        {% for item in filter_values.get(column, []) %}
+          <option value="{{ item.v }}" {{ 'selected' if active_filters.get(column) == item.v }}>{{ item.v }} ({{ item.c }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+    {% if entity.get('date_field') %}
+    <div class="field"><label>من تاريخ</label><input type="text" data-date name="start" value="{{ start|day }}"></div>
+    <div class="field"><label>إلى تاريخ</label><input type="text" data-date name="end" value="{{ end|day }}"></div>
+    {% endif %}
+    <button class="btn">بحث</button> <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+    {% if q or d_no or start or end or search_values.values()|select|list or active_filters.values()|select|list %}
+      <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name=entity_name) }}">إلغاء الفلاتر</a>
+    {% endif %}
+    {% if can_edit %}<a class="btn gold" href="{{ url_for('crud.create_view', entity_name=entity_name) }}">+ إضافة {{ entity.singular }}</a>{% endif %}
+    {% if can_edit %}<a class="btn ghost" href="{{ url_for('crud.export_view', entity_name=entity_name) }}">تصدير Excel</a>{% endif %}
+    {% if entity_name == 'sarky_types' %}<a class="btn ghost" href="{{ url_for('sarky_types.check') }}">فحص الأسماء المكررة</a>{% endif %}
+    {% if entity_name == 'regions' %}<a class="btn ghost" href="{{ url_for('regions_check.check') }}">مطابقة مع بيانات العاملين</a>{% endif %}
+    {% if entity_name == 'note_types' %}<a class="btn ghost" href="{{ url_for('notes_check.check') }}">مطابقة مع السجلات</a>{% endif %}
+    {% if entity_name in ('attendance', 'store_moves') %}
+      {% if can_edit %}<a class="btn ghost" href="{{ url_for('imports_ui.page', entity=entity_name) }}">استيراد من Excel</a>{% endif %}
+    {% endif %}
+  </form>
+
+  {% if entity.get('answers') and can_edit %}
+<div class="card" style="margin-bottom:10px">
+  <form method="post" action="{{ url_for('crud.answer_all', entity_name=entity_name) }}" class="toolbar"
+        style="margin:0" onsubmit="return confirm('يختم «تم الرد» بتاريخ اليوم على كل صفوف النتائج المفلترة الظاهرة؟');">
+    <input type="hidden" name="qs" value="{{ request.query_string.decode() }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="btn gold">تم التنفيذ — على النتائج المفلترة</button>
+    <span class="muted">بيختم الرد وتاريخ اليوم على كل صف في النتائج الحالية (مش الجدول كله)، وتاريخ رد مكتوب قبل كده ما بيتغيّرش.</span>
+  </form>
+</div>
+{% endif %}
+{% if can_edit %}
+<form method="post" action="{{ url_for('crud.bulk_delete', entity_name=entity_name) }}"
+      id="bulk-form" class="toolbar"
+      onsubmit="return confirmBulk(this);">
+  <strong>متعلّم: <span id="checked-count">٠</span></strong>
+  <button class="btn red" type="submit">حذف المعلّم</button>
+  <span class="muted">الحذف بيروح سلة المحذوفات (مش نهائي) وبيتسجّل في سجل النشاط.</span>
+</form>
+<script>
+function _arDigits(n) {
+  return String(n).split('').map(function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d] || d; }).join('');
+}
+function countChecked() {
+  var boxes = document.querySelectorAll('.row-check');
+  var count = 0;
+  for (var i = 0; i < boxes.length; i++) { if (boxes[i].checked) { count++; } }
+  var label = document.getElementById('checked-count');
+  if (label) { label.textContent = _arDigits(count); }
+  var all = document.getElementById('check-all');
+  if (all) { all.checked = count > 0 && count === boxes.length; }
+}
+function toggleAll(box) {
+  var boxes = document.querySelectorAll('.row-check');
+  for (var i = 0; i < boxes.length; i++) { boxes[i].checked = box.checked; }
+  countChecked();
+}
+function confirmBulk() {
+  var count = document.querySelectorAll('.row-check:checked').length;
+  if (!count) { alert('ما اخترتش أي سجل'); return false; }
+  return confirm('حذف ' + _arDigits(count) + ' سجل؟ بيروحوا سلة المحذوفات ويرجعوا منها.');
+}
+document.addEventListener('DOMContentLoaded', countChecked);
+</script>
+{% endif %}
+{% if entity_name == 'note_types' %}
+{% set origin_labels = {'nots': 'ملاحظات الأكسس (tpl_NOTS)', 'legacy': 'قايمة قديمة من الأكسس',
+                        'records': 'من السجلات', 'manual': 'مضاف يدوي', 'all': 'الكل'} %}
+<div class="card">
+  <p class="muted" style="margin:0 0 8px">
+    <b>مصدر الملاحظات:</b> «ملاحظات الأكسس» هي اللي جاية من جدول tpl_NOTS في ملفك.
+    «قايمة قديمة» جت مع ترحيل بيانات الأكسس الأصلي. مفيش حاجة بتتحذف لوحدها — الإخفاء بالفلتر بس،
+    والحذف بقرارك من زرار «حذف».
+  </p>
+  <form method="get" class="toolbar">
+    <div class="field"><label>المصدر</label>
+      <select name="origin" onchange="this.form.submit()">
+        {% for key, label in origin_labels.items() %}
+        <option value="{{ key }}" {{ 'selected' if (origin or 'nots') == key }}>
+          {{ label }}{% if origin_counts.get(key) %} ({{ origin_counts[key]|ar }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>بحث</label><input type="text" name="q" value="{{ q }}"></div>
+    <button class="btn">عرض</button>
+  </form>
+</div>
+{% endif %}
+<div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:34px"><input type="checkbox" id="check-all"
+                title="علّم الكل في الصفحة" onclick="toggleAll(this)"></th>
+          {% for col, label in entity.list %}<th>{{ label }}</th>{% endfor %}
+          {% if entity_name in ('transactions', 'decisions') %}<th>المرفقات</th>{% endif %}
+          {% if entity_name == 'attendance' %}<th>مصدر البيانات</th>{% endif %}
+          {% if entity.get('answers') %}<th style="min-width:210px">تسجيل الرد</th>{% endif %}
+          <th style="width:120px">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><input type="checkbox" class="row-check" form="bulk-form" name="ids"
+                     value="{{ row['id'] }}" onclick="countChecked()"></td>
+          {% for col, label in entity.list %}
+          <td>{% if col == 'origin' %}{{ (origin_labels or {}).get(row[col] or 'legacy', row[col] or 'قايمة قديمة') }}
+              {% else %}{{ row[col] if row[col] is not none else '' }}{% endif %}</td>
+          {% endfor %}
+          {% if entity_name == 'attendance' %}
+          <td>{% if row._master %}<span class="badge ok" title="الوظيفة والقسم والمنطقة والموقع من ملف الموظفين">من ملف الموظف</span>
+              {% else %}<span class="muted" title="السجل التاريخي محفوظ بقيمه زي وقت تسجيله">قيمه وقت التسجيل</span>{% endif %}</td>
+          {% endif %}
+          {% if entity_name in ('transactions', 'decisions') %}
+          <td>
+            {% if files_map and files_map.get(row['id']) %}
+              <a class="btn small ghost" href="{{ url_for('crud.record_files_view', entity_name=entity_name, row_id=row['id']) }}">فتح ({{ files_map[row['id']] }})</a>
+            {% else %}<span class="muted">مفيش</span>{% endif %}
+          </td>
+          {% endif %}
+          {% if entity.get('answers') %}
+          <td>
+            {% if can_edit %}
+            <form method="post" action="{{ url_for('crud.quick_answer', entity_name=entity_name, row_id=row['id']) }}"
+                  class="inline" style="display:flex; gap:4px; align-items:center">
+              <input type="hidden" name="next" value="{{ next_url }}">
+              <select name="answer" style="min-width:110px">
+                {% for a in answers %}
+                  <option value="{{ a }}" {{ 'selected' if row['answer'] == a }}>{{ a }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn small">تطبيق</button>
+            </form>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          {% endif %}
+          <td>
+            {% if can_edit %}
+            <a class="btn small" href="{{ url_for('crud.edit_view', entity_name=entity_name, row_id=row['id']) }}">تعديل</a>
+            <form method="post" action="{{ url_for('crud.delete_view', entity_name=entity_name, row_id=row['id']) }}"
+                  style="display:inline" onsubmit="return confirm('حذف السجل رقم ' + '{{ row['id'] }}' + '؟ بيروح سلة المحذوفات ويرجع منها.');">
+              <button class="btn small red">حذف</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ entity.list|length + 4 }}" class="muted">لا توجد سجلات.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}
+      <a class="btn small ghost" href="{{ url_for('crud.list_view', entity_name=entity_name, q=q, d_no=d_no, page=page-1, start=start, end=end, **active_filters) }}">السابق</a>
+    {% endif %}
+    <span class="muted">صفحة {{ page }} من {{ pages }}</span>
+    {% if page < pages %}
+      <a class="btn small ghost" href="{{ url_for('crud.list_view', entity_name=entity_name, q=q, d_no=d_no, page=page+1, start=start, end=end, **active_filters) }}">التالي</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

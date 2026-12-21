@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}الترقيات{% endblock %}
+{% block content %}
+<h1>حساب الترقيات</h1>
+
+<div class="card">
+  <form method="post" class="toolbar">
+    <div class="field">
+      <label>احسب الاستحقاق حتى تاريخ</label>
+      <input type="text" data-date name="as_of" value="{{ as_of|day }}" required>
+    </div>
+    <div class="field">
+      <label>المنطقة</label>
+      <select name="region">
+        <option value="">كل المناطق</option>
+        {% for r in regions %}<option value="{{ r }}" {{ 'selected' if r == region }}>{{ r }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>العرض</label>
+      <select name="only_due">
+        <option value="0">كل الموظفين</option>
+        <option value="1" {{ 'selected' if only_due }}>المستحقون فقط</option>
+      </select>
+    </div>
+    <button class="btn">احسب</button>
+    <a class="btn ghost" href="{{ request.path }}?run=1">بحث جديد</a>
+  </form>
+  <p class="muted">
+    طريقة حساب السنوات: <strong>{{ 'السنوات الكاملة' if full_year_mode else 'مطابقة Access (فرق السنوات الميلادية)' }}</strong>
+    — تُغيَّر من <a href="{{ url_for('settings') }}">إعدادات النظام</a>.
+    القواعد كاملة في <a href="{{ url_for('help_page') }}">دليل الاستخدام</a>.
+    النتيجة مساعدة للمراجعة وليست قرارًا نهائيًا؛ راجع المستبعدين والملاحظات قبل أي إجراء.
+  </p>
+</div>
+
+{% if coverage %}
+<div class="card">
+  <h2 style="margin-top:0">تغطية الحساب — كل موظف له نتيجة أو سبب استبعاد مكتوب</h2>
+  <div class="stats">
+    <div class="stat"><div class="num">{{ coverage.total|ar }}</div><div class="lbl">موظف داخل الحساب</div></div>
+    <div class="stat"><div class="num">{{ coverage.with_result|ar }}</div><div class="lbl">لهم نتيجة</div></div>
+    <div class="stat"><div class="num">{{ coverage.due|ar }}</div><div class="lbl">مستحقون</div></div>
+    <div class="stat"><div class="num">{{ coverage.excluded|ar }}</div><div class="lbl">مستبعدون (السبب تحت)</div></div>
+  </div>
+  {% if coverage.reasons %}
+  <h3 style="margin-bottom:6px">أسباب الاستبعاد بعددها</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>السبب</th><th>العدد</th></tr></thead>
+      <tbody>
+      {% for group in coverage.reasons %}
+        <tr><td>{{ group.reason }}</td><td>{{ group.count }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش موظف مستبعد: كل موظف في الحساب له نتيجة.</p>
+  {% endif %}
+  {% if coverage.warnings %}
+  <h3 style="margin-bottom:6px">ملاحظات على نتيجته (ما بتمنعش الحساب)</h3>
+  <ul class="muted">
+    {% for text, count in coverage.warnings %}<li>{{ text }} — {{ count }} موظف</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">حساب موظف واحد</h2>
+  <form method="post" class="toolbar">
+    <input type="hidden" name="as_of" value="{{ as_of }}">
+    <input type="hidden" name="region" value="{{ region }}">
+    <div class="field" style="flex:1">
+      <label>رقم الأداء أو الاسم</label>
+      <input type="text" name="emp" value="{{ single.term if single else '' }}" placeholder="801269 أو جزء من الاسم">
+    </div>
+    <button class="btn">احسب له</button>
+    <a class="btn ghost" href="{{ request.path }}?run=1">بحث جديد</a>
+  </form>
+  {% if single and not single.found %}
+    <p class="muted">
+      {% if single.ambiguous %}أكتر من موظف بالاسم ده ({{ single.ambiguous }}). اكتب رقم الأداء بالظبط.
+      {% else %}مفيش موظف بالرقم أو الاسم ده في ملف الموظفين.{% endif %}
+    </p>
+  {% elif single and single.found %}
+    {% set r = single.result %}
+    <p><strong>{{ single.employee.name }}</strong> — رقم الأداء <span class="ltr">{{ single.employee.code }}</span>
+      · {{ single.employee.region or 'بدون منطقة' }} · الوظائف: {{ single.employee.job_code_title or '—' }}</p>
+    {% if single.excluded %}
+      <p class="badge no">مستبعد: {{ single.excluded }}</p>
+    {% else %}
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th>تاريخ آخر ترقية</th><td class="ltr">{{ r.last_promotion_date or 'غير مسجل' }}</td></tr>
+          <tr><th>تاريخ بداية الخبرة</th><td class="ltr">{{ r.experience_start or '—' }}</td></tr>
+          {% if r.experience_start_adjusted %}
+          <tr><th>بداية الخبرة بعد التعديل</th>
+              <td class="ltr">{{ r.experience_start_adjusted }}
+                <div class="muted">{{ r.experience_note }}</div>
+                <div class="muted">المسجل في ملفه: <span class="ltr">{{ r.experience_start_original or '—' }}</span></div>
+              </td></tr>
+          {% endif %}
+          <tr><th>سنين الخبرة حتى {{ as_of }}</th><td>{{ r.years_experience }}</td></tr>
+          <tr><th>سنين الترقية المطلوبة من كود الوظائف</th>
+              <td>{{ r.years_required }}{% if single.job_code %} (كود {{ single.job_code.code }}){% endif %}</td></tr>
+          <tr><th>فرق سنين آخر ترقية</th><td>{{ r.two_year_diff }} — المطلوب سنتين على الأقل</td></tr>
+          <tr><th>شرط الخبرة</th><td>{{ 'متحقق' if r.r_experience else 'غير متحقق' }}</td></tr>
+          <tr><th>شرط السنتين</th><td>{{ 'متحقق' if r.r_two_years else 'غير متحقق' }}</td></tr>
+          <tr><th>ندب</th><td>{{ 'نعم (ندب)' if r.r_secondment else 'لا' }}</td></tr>
+          <tr><th>تاريخ الاستحقاق</th><td class="ltr">{{ r.due_date or '—' }}</td></tr>
+          <tr><th>الوظيفة المرشح عليها</th><td>{{ r.candidate_job or '—' }}</td></tr>
+          <tr><th>ضوابط جديدة</th><td>{{ r.special_flag or '—' }} {{ r.special_rule or '' }}</td></tr>
+          <tr><th>النتيجة</th><td><strong>{{ r.eligibility }}</strong></td></tr>
+          {% if r.warnings %}<tr><th>ملاحظات</th><td>{{ r.warnings }}</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">نفس القواعد ونفس تاريخ الحساب {{ as_of }} المستخدمين في الجدول كله.</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+{% if results %}
+<div class="card">
+  <div class="toolbar">
+    <strong>حتى {{ as_of }}: {{ results|length }} موظفًا — الاستحقاق الأساسي: {{ due_count }} — ضوابط جديدة: {{ special_count }}</strong>
+    {% if can_modify %}<form method="post" action="{{ url_for('promotions.save') }}" style="margin-inline-start:auto">
+      <input type="hidden" name="as_of" value="{{ as_of }}">
+      <input type="hidden" name="region" value="{{ region }}">
+      <button class="btn gold">حفظ النتيجة في سجل الترقيات</button>
+    </form>{% endif %}
+    {% if can_edit %}
+    <a class="btn ghost" href="{{ url_for('promotions.export_xlsx', as_of=as_of) }}">تصدير Excel</a>
+    <a class="btn ghost" href="{{ url_for('promotions.export_pdf', as_of=as_of) }}">تصدير PDF للمستحقين</a>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>رقم الأداء</th><th>الاسم</th><th>الوظيفة</th><th>المنطقة</th><th>الوظائف</th>
+            <th>سنين الترقية</th><th>سنين الخبرة</th><th>فرق السنتين</th>
+            <th>الندب (حقل الموظف)</th><th>الاستحقاق</th><th>ضوابط جديدة</th>
+            <th>المرشح عليها</th><th>تاريخ استحقاق الخبرة (بيان مساعد)</th>
+            <th>بداية الخبرة بعد التعديل</th><th>ملاحظات</th></tr>
+      </thead>
+      <tbody>
+      {% for r in results %}
+        <tr>
+          <td>{{ r.employee_code }}</td>
+          <td>{{ r.employee_name }}</td>
+          <td>{{ r.job_title }}</td>
+          <td>{{ r.region }}</td>
+          <td>{{ r.job_code_title }}</td>
+          <td>{{ r.years_required }}</td>
+          <td>{{ r.years_experience }}</td>
+          <td>{{ r.two_year_diff }}</td>
+          <td>{{ 'ندب' if r.r_secondment else 'لا' }}</td>
+          <td>
+            {% if r.result %}<span class="badge ok">يستحق</span>{% else %}<span class="badge no">لايستحق</span>{% endif %}
+          </td>
+          <td>
+            {% if r.special_flag %}<span class="badge special" title="{{ r.special_rule }}">يستحق (ضوابط جديدة)</span>{% else %}—{% endif %}
+          </td>
+          <td>{{ r.candidate_job|day }}</td>
+          <td>{{ r.due_date|day }}</td>
+          <td class="ltr">{{ r.experience_start_adjusted or '—' }}
+            {% if r.experience_note %}<div class="muted">{{ r.experience_note }}</div>{% endif %}</td>
+          <td class="muted">{% if r.result %}مستحق{% else %}{{ r.note_text }}{% if r.warnings %}<div>{{ r.warnings }}</div>{% endif %}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    «ضوابط جديدة» عمود منفصل في الملف الأصلي ولا يغيّر عمود الاستحقاق.
+    وجود «(ندب)» داخل اسم الوظيفة يعني وظيفة أخرى في جدول كود الوظائف، وليس ندب الموظف.
+    «تاريخ الاستحقاق» قد يكون في المستقبل حتى مع وجود استحقاق بالندب أو بالضوابط الجديدة.
+    «بداية الخبرة بعد التعديل» بتتحسب من قرارات التسوية والإجازة الخاصة في
+    <a href="{{ url_for('settlements.index') }}">شاشة التسويات</a>، والترقيات بتتحسب منها.
+  </p>
+</div>
+{% endif %}
+
+{% if coverage and excluded %}
+<div class="card">
+  <h2 style="margin-top:0">مستبعدون من الحساب ({{ excluded|length }}) — بالسبب</h2>
+  <div class="table-wrap" style="max-height:40vh">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>سبب الاستبعاد</th></tr></thead>
+      <tbody>
+      {% for e in excluded %}
+        <tr><td>{{ e.employee_code or '—' }}</td><td>{{ e.employee_name }}</td><td>{{ e.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">أصلح السبب (أضف تاريخ بداية الخبرة، أو أضف الوظيفة إلى جدول كود الوظائف) ثم أعد الحساب.</p>
+</div>
+{% endif %}
+
+<h2>آخر عمليات حساب محفوظة</h2>
+<div class="card">
+  {% if saved %}
+  <table>
+    <thead><tr><th>حتى تاريخ</th><th>عدد السجلات</th><th>المستحقون</th><th></th></tr></thead>
+    <tbody>
+    {% for s in saved %}
+      <tr>
+        <td>{{ s.as_of_date|day }}</td><td>{{ s.c }}</td><td>{{ s.due or 0 }}</td>
+        <td>
+          <a class="btn small ghost" href="{{ url_for('promotions.index', as_of=s.as_of_date, run='1') }}">عرض</a>
+          {% if can_edit %}
+          <a class="btn small ghost" href="{{ url_for('promotions.export_xlsx', as_of=s.as_of_date) }}">Excel</a>
+          <a class="btn small ghost" href="{{ url_for('promotions.export_pdf', as_of=s.as_of_date) }}">PDF</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">لم يتم حفظ أي حساب بعد.</p>{% endif %}
+</div>
+{% endblock %}

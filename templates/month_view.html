@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}شهر {{ snapshot.work_month }} — لقطة محفوظة{% endblock %}
+{% block content %}
+<h1>شهر {{ snapshot.work_month }} — الإصدار {{ snapshot.version }}</h1>
+<div class="notice">
+  دي لقطة محفوظة وقت الاعتماد ({{ snapshot.saved_at|day }} — {{ snapshot.saved_by }}). مش شاشة حية:
+  أي تغيير في البيانات بعد كده مش بيظهر هنا.
+  {% if payload.batch_id %}<br>بيان الملف: <span class="path">{{ payload.batch_id }}</span>{% endif %}
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ totals.employees_with_codes|ar }}</div><div class="lbl">موظف بأكواد</div></div>
+  <div class="stat"><div class="num">{{ totals.code_days|ar }}</div><div class="lbl">كود يوم</div></div>
+  <div class="stat"><div class="num">{{ totals.unknown_employees|ar }}</div><div class="lbl">موظف بكود غير معروف</div></div>
+  <div class="stat"><div class="num">{{ totals.summary_rows|ar }}</div><div class="lbl">صف ملخص شهري</div></div>
+</div>
+
+{% if payload.summary %}
+<div class="card">
+  <h2 style="margin-top:0">ملخص الشهر المحسوب وقت الحفظ ({{ payload.summary|length }})</h2>
+  <div class="table-wrap" style="max-height:60vh">
+  <table>
+    <thead><tr>
+      {% for key in payload.summary[0].keys() %}<th>{{ key }}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for row in payload.summary %}
+      <tr>{% for key, value in row.items() %}<td class="num">{{ value }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">أكواد التفريغي وقت الحفظ ({{ payload.codes|length }})</h2>
+  {% if payload.codes %}
+  <div class="table-wrap" style="max-height:60vh">
+  <table>
+    <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>مصدر المنطقة</th><th>التاريخ</th><th>الكود</th><th>مصحّح</th></tr></thead>
+    <tbody>
+    {% for row in payload.codes %}
+      <tr><td class="num">{{ row.employee_code }}</td><td>{{ row.employee_name }}</td>
+        <td>{{ row.region }}</td><td class="muted">{{ row.region_source }}</td>
+        <td class="num">{{ row.work_date|day }}</td><td class="num">{{ row.code }}</td>
+        <td>{% if row.corrected %}<span class="badge ok">مصحّح</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">مفيش أكواد مخزّنة للشهر وقت الحفظ.</p>{% endif %}
+</div>
+
+<div class="toolbar"><a class="btn ghost" href="{{ url_for('months.index') }}">رجوع للشهور المحفوظة</a></div>
+{% endblock %}

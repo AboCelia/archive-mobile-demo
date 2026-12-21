@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}المقارنات{% endblock %}
+{% block content %}
+<h1>المقارنات</h1>
+<p class="muted" style="margin:0 0 10px">كل مقارنة بتفتح على اختيار الملفين، وبعدها الفروق بس
+  (وفيه زرار «اعرض الكل»)، وتصدير Excel/PDF.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">مقارنة التجميعي (قديم / جديد)</h2>
+  <p class="muted">ملفين تجميعي — صف لكل موظف، وفرق كل عمود رقمي بين القديم والجديد.</p>
+  <a class="btn" href="{{ url_for('differences.compare_aggregates') }}">افتح المقارنة</a>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">مقارنة التفريغي (قديم / جديد)</h2>
+  <p class="muted">ملفين تفريغي — يوم بيوم لكل موظف: الكود اللي اتضاف، اللي اتشال، واللي اتغيّر.</p>
+  <a class="btn" href="{{ url_for('tafreegh_review.compare', month=(today[:7] if today else '')) }}">افتح المقارنة</a>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">مقارنة أي ملفين Excel</h2>
+  <p class="muted">مقارنة عامة بين أي ملفين — من غير قواعد حسابية.</p>
+  <a class="btn" href="{{ url_for('compare_files.index') }}">افتح المقارنة</a>
+</div>
+{% endblock %}

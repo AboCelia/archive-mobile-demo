@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}فرق التفريغي{% endblock %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 class="diff-title">فرق التفريغي</h1>
+  <div class="muted">
+    شهر {{ month }} · القديم: {{ old_name }} · الجديد: {{ new_name }} ·
+    {{ totals.employees }} موظف عليهم فرق · {{ totals.days }} يوم مختلف
+  </div>
+</div>
+<div class="toolbar" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  {% if token %}
+  <a class="btn ghost small" href="{{ url_for('tafreegh_review.compare_export', fmt='xlsx', token=token) }}">Excel</a>
+  <a class="btn ghost small" href="{{ url_for('tafreegh_review.compare_export', fmt='pdf', token=token) }}">PDF</a>
+  {% elif export_xlsx %}
+  <a class="btn ghost small" href="{{ export_xlsx }}">Excel</a>
+  {% endif %}
+  <a class="btn ghost small" href="{{ url_for('tafreegh_review.compare', month=month) }}">رجوع</a>
+</div>
+<div class="table-wrap">
+<table class="print-table diff-matrix no-balance">
+  <thead>
+    <tr>
+      <th class="narrow">م</th>
+      <th class="code">رقم<br>الأداء</th>
+      <th class="name">الاسم</th>
+      <th class="item">البند</th>
+      <th class="row-label">التعديل</th>
+      {% for day in range(1, 32) %}<th class="day">{{ day|ar }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    {% set outer = loop %}
+    {% for block in row.blocks %}
+    <tr class="side-new">
+      {% if loop.first %}<td class="narrow" rowspan="{{ row.blocks|length * 2 }}">{{ outer.index|ar }}</td>{% endif %}
+      <td class="code">{{ row.employee_code }}</td>
+      <td class="name">{{ row.name }}</td>
+      <td class="item">{{ block.label }}</td>
+      <td class="row-label">الجديد</td>
+      {% for day in range(1, 32) %}<td class="day">{% if block.days.get(day) %}{{ (block.days[day].new or '')|ar }}{% endif %}</td>{% endfor %}
+    </tr>
+    <tr class="side-old">
+      <td class="code">{{ row.employee_code }}</td>
+      <td class="name">{{ row.name }}</td>
+      <td class="item">{{ block.label }}</td>
+      <td class="row-label">القديم</td>
+      {% for day in range(1, 32) %}<td class="day">{% if block.days.get(day) %}{{ (block.days[day].old or '')|ar }}{% endif %}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not rows %}<p class="muted">مفيش أي فرق بين الكشفين.</p>{% endif %}
+<style>
+  .print-head .diff-title{ text-align:center; border:2px solid #1f3864; padding:4px 18px; display:inline-block; margin:0 auto; }
+  .print-head{ text-align:center; }
+  table.diff-matrix{ width:100%; table-layout:fixed; font-size:9pt; }
+  table.diff-matrix th, table.diff-matrix td{ border:1px solid #444; padding:1px 2px; text-align:center; }
+  table.diff-matrix th.narrow, table.diff-matrix td.narrow{ width:26px; }
+  table.diff-matrix th.code, table.diff-matrix td.code{ width:64px; }
+  table.diff-matrix th.name, table.diff-matrix td.name{ width:130px; text-align:right; white-space:nowrap; overflow:hidden; }
+  table.diff-matrix th.row-label, table.diff-matrix td.row-label{ width:52px; }
+  table.diff-matrix th.item, table.diff-matrix td.item{ width:62px; font-size:7.5pt; }
+  table.diff-matrix th.day, table.diff-matrix td.day{ width:auto; font-size:8pt; direction:ltr; unicode-bidi:isolate; }
+  table.diff-matrix tr.side-new td{ background:#eef3fb; }
+  table.diff-matrix tr.side-old td{ background:#fff; }
+  @media print{ table.diff-matrix{ font-size:8pt; } table.diff-matrix th.day{ font-size:7pt; } }
+</style>
+{% endblock %}

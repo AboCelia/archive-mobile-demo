@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}مراجعة: قرارات من غير تحويل{% endblock %}
+{% block content %}
+<div class="compact">
+<h1>معاملات عندها رقم قرار ولسه معاملة</h1>
+<div class="stats">
+  <div class="stat"><div class="num">{{ total|ar }}</div><div class="lbl">محتاجة قرار (تحويل يدوي)</div></div>
+  <div class="stat"><div class="num">{{ converted|ar }}</div><div class="lbl">اتحوّلت قبل كده</div></div>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>النوع</th><th>الموضوع</th>
+      <th>رقم القرار</th><th>من تاريخ</th><th>إلى تاريخ</th><th>إجراء</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="ltr">{{ row.code or '' }}</td>
+        <td class="oneline" title="{{ row.name or '' }}">{{ row.name or '' }}</td>
+        <td>{{ row.department or '' }}</td>
+        <td class="oneline" title="{{ row.subject or '' }}">{{ row.subject or '' }}</td>
+        <td class="ltr">{{ row.decision_no or '' }}</td>
+        <td class="ltr">{{ row.from_date|day }}</td>
+        <td class="ltr">{{ row.end_date|day }}</td>
+        <td>
+          <form method="post" action="{{ url_for('crud.unconverted_convert', row_id=row.id) }}"
+                style="margin:0" onsubmit="return confirm('تحوّل السجل ده لقرار؟');">
+            <button class="btn small">تحويل لقرار</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">مفيش صفوف محتاجة تحويل.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+</div>
+{% endblock %}

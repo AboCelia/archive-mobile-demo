@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}تسجيل حالة {{ fam.label }}{% endblock %}
+{% block content %}
+<h1>تسجيل حالة — {{ fam.label }}</h1>
+<div class="notice">
+  يُسجَّل الصف في جدول المعاملات بنوع الحالة «{{ fam.status_pattern if fam.status_mode == 'equals' else fam.main_pattern }}»،
+  ويحسب تاريخ الانتهاء بنفس قاعدة الملف الأصلي ({{ 'بدون -1' if fam.end_date_rule == 'plain' else 'ناقص يوم' }}).
+</div>
+<div class="card">
+<form method="post" class="form-grid">
+  <label>رقم الأداء <input type="text" name="code" value="{{ form.code or '' }}" list="emp-list" required></label>
+  <label>الاسم <input type="text" name="name" value="{{ form.name or '' }}" placeholder="يُملأ من ملف الموظف إن وُجد"></label>
+  <label>وارد/صادر
+    <select name="direction">
+      {% for opt in ['وارد', 'صادر'] %}<option value="{{ opt }}" {{ 'selected' if form.direction == opt }}>{{ opt }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>جهة الإرسال <input type="text" name="authority" value="{{ form.authority or '' }}"></label>
+  <label>نوع الحالة (من قائمة الملف الأصلي)
+    <input type="text" name="case_type" list="case-type-list" value="{{ form.case_type or (fam.status_pattern if fam.status_mode == 'equals' else fam.main_pattern) }}">
+    <datalist id="case-type-list">{% for t in case_types %}<option value="{{ t }}">{% endfor %}</datalist>
+  </label>
+  <label>من تاريخ <input type="text" data-date name="from_date" value="{{ (form.from_date or '')|day }}" required></label>
+  <label>المدة <input type="text" name="duration" value="{{ form.duration or '' }}" required></label>
+  <label>الوحدة
+    <select name="interval">
+      {% for u in units %}
+        <option value="{{ u.value }}" {{ 'selected' if form.interval == u.value }}>{{ u.label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>الموضوع <input type="text" name="subject" value="{{ form.subject or '' }}"></label>
+  <label>السركي <input type="text" name="sarky" value="{{ form.sarky or '' }}"></label>
+  <label>الرد
+    <select name="answer">
+      {% for opt in [fam.pending_answer, fam.done_answer, 'تنفيذ'] %}
+        <option value="{{ opt }}" {{ 'selected' if form.answer == opt }}>{{ opt }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>تاريخ الرد <input type="text" data-date name="date_answer" value="{{ (form.date_answer or '')|day }}"></label>
+  <label class="wide">ملاحظات <input type="text" name="note" value="{{ form.note or '' }}"></label>
+  <div class="wide"><button class="btn" type="submit">حفظ الحالة</button>
+    <a class="btn ghost" href="{{ url_for('cases.family_view', key=fam.key) }}">رجوع</a></div>
+</form>
+<datalist id="emp-list">
+  {% for e in employees %}<option value="{{ e.code }}">{{ e.name }}</option>{% endfor %}
+</datalist>
+</div>
+{% endblock %}

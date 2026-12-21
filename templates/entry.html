@@ -1,0 +1,788 @@
+{% extends "base.html" %}
+{% block title %}شاشة الإدخال{% endblock %}
+{% block content %}
+<h1>شاشة الإدخال</h1>
+<div class="notice">
+  اكتب رقم الأداء فيجلب البرنامج الاسم والمنطقة من ملف الموظفين. اختر وارد أو صادر من القائمة.
+  الحفظ يروح لنفس جداول القرارات والمعاملات، فالشاشتان القديمتان وقوائمهما تعمل كما هي.
+</div>
+
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <form method="get" action="{{ url_for('entry.entry') }}" class="toolbar">
+    <div class="field" style="min-width:230px">
+      <label>نوع التسجيل</label>
+      <select name="kind" onchange="this.form.submit()">
+        <option value="transaction" {{ 'selected' if kind == 'transaction' }}>معاملة (وارد/صادر)</option>
+        <option value="decision" {{ 'selected' if kind == 'decision' }}>قرار</option>
+      </select>
+    </div>
+    <div class="muted" style="align-self:flex-end; padding-bottom:6px">
+      {{ 'المعاملة: جهة الإرسال والقسم والمدة والرد.' if kind == 'transaction'
+         else 'القرار: نوع القرار ورقمه والتواريخ.' }}
+    </div>
+  </form>
+</div>
+
+<form method="post" action="{{ url_for('entry.entry') }}" class="card" id="entry-form"
+      enctype="multipart/form-data">
+  <input type="hidden" name="kind" value="{{ kind }}">
+
+  <div class="section">
+    <h3>الموظف</h3>
+    <div class="toolbar" style="margin-bottom:10px">
+      <div class="field" style="min-width:200px">
+        <label>عدد الموظفين</label>
+        <select name="emp_mode" id="emp-mode">
+          <option value="single" {{ 'selected' if form.get('emp_mode', 'single') == 'single' }}>موظف واحد</option>
+          <option value="batch" {{ 'selected' if form.get('emp_mode') == 'batch' }}>أكتر من موظف</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="single-block">
+      <div class="grid">
+        <div>
+          <label>رقم الأداء</label>
+          <input type="text" name="emp_code" id="emp-code" autocomplete="off"
+                 value="{{ form.get('emp_code', '') }}" autofocus>
+          <div class="muted" id="lookup-status" style="min-height:18px"></div>
+        </div>
+        <div>
+          <label>الاسم</label>
+          <input type="text" name="emp_name" id="emp-name" value="{{ form.get('emp_name', '') }}">
+        </div>
+        <div>
+          <label>المنطقة</label>
+          <input type="text" name="region" id="emp-region" list="region-list"
+                 value="{{ form.get('region', '') }}">
+        </div>
+      </div>
+    </div>
+
+    <div id="batch-block" style="display:none">
+      <div class="grid">
+        <div style="grid-column:1/-1">
+          <label>أرقام الأداء (كل رقم في سطر، أو بينهم فاصلة)</label>
+          <textarea name="batch_codes" id="batch-codes" rows="4"
+                    placeholder="801269&#10;812888&#10;804898">{{ form.get('batch_codes', '') }}</textarea>
+          <div class="toolbar" style="margin-top:8px">
+            <button type="button" class="btn ghost" id="batch-check">تحقق من الأرقام</button>
+            <span class="muted" id="batch-count"></span>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap" id="batch-table-wrap" style="display:none">
+        <table>
+          <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="batch-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>مرفقات القرار</h3>
+    <div class="grid">
+      <div style="grid-column:1/-1">
+        <input type="file" name="entry_file" id="entry-file" multiple
+               accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx">
+        <div class="muted">
+          اختيارية. تقدر تختار أكتر من ملف في المرة الواحدة. {{ file_limits }}
+        </div>
+        <div class="muted">
+          الصور وPDF بتتفتح جوه البرنامج، وWord وExcel بيتفتحوا ببرنامج الجهاز.
+          في حالة أكتر من موظف الملفات تتخزن مرة واحدة وتتربط بكل السجلات اللي هتتسجل.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if kind == 'transaction' %}
+  <div class="section">
+    <h3>المعاملة</h3>
+    <div class="grid">
+      <div>
+        <label>وارد / صادر</label>
+        <select name="direction" required>
+          <option value="">— اختر —</option>
+          {% for d in options.directions %}
+          <option value="{{ d }}" {{ 'selected' if form.get('direction') == d }}>{{ d }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>جهة الإرسال</label>
+        <input type="text" name="authority" list="authority-list" value="{{ form.get('authority', '') }}">
+      </div>
+      <div>
+        <label>القسم / نوع الحالة</label>
+        <input type="text" name="department" list="dept-list" value="{{ form.get('department', '') }}">
+      </div>
+      <div>
+        <label>من تاريخ</label>
+        <input type="text" data-date name="from_date" value="{{ form.get('from_date', '')|day }}">
+      </div>
+      <div>
+        <label>المدة</label>
+        <input type="number" step="any" name="duration" value="{{ form.get('duration', '') }}">
+      </div>
+      <div>
+        <label>الوحدة</label>
+        <select name="interval">
+          <option value="">— اختر —</option>
+          {% for u in options.units %}
+          <option value="{{ u.value }}" {{ 'selected' if form.get('interval') == u.value }}>{{ u.label }}</option>
+          {% endfor %}
+        </select>
+        <div class="muted">المخزَّن في ملفك: d = يوم، m = شهر، yyyy = سنة.</div>
+      </div>
+      <div>
+        <label>تاريخ الانتهاء (بيتحسب لوحده)</label>
+        <input type="text" id="end-date" readonly value="{{ form.get('end_date', '') }}"
+               placeholder="—" style="background:#f2f3f5">
+        <div class="muted">تاريخ البداية + المدة في الوحدة المختارة، ويوم واحد أقل.</div>
+      </div>
+      <div>
+        <label>رقم القرار</label>
+        <input type="text" name="decision_no" value="{{ form.get('decision_no', '') }}">
+      </div>
+      <div>
+        <label>الموضوع</label>
+        <input type="text" name="subject" value="{{ form.get('subject', '') }}">
+      </div>
+      <div>
+        <label>الرد</label>
+        <select name="answer" id="answer" data-pending="{{ answer_pending }}">
+          <option value="">— اختر —</option>
+          {% for a in options.answers %}
+          <option value="{{ a }}"
+            {{ 'selected' if (form.get('answer') or answer_pending) == a }}>{{ a }}</option>
+          {% endfor %}
+          <option value="{{ answer_new_value }}" {{ 'selected' if form.get('answer') == answer_new_value }}>رد آخر (اكتبه)…</option>
+        </select>
+        <input type="text" name="answer_other" id="answer-other" placeholder="اكتب الرد"
+               style="margin-top:6px; display:none" value="{{ form.get('answer_other', '') }}">
+      </div>
+      <div>
+        <label>تاريخ الرد</label>
+        <input type="text" data-date name="date_answer" id="date-answer"
+               value="{{ form.get('date_answer', '')|day }}">
+        <div class="muted">مقفول طول ما الحالة «{{ answer_pending }}». أول ما تختار رد بيتفتح
+          بتاريخ النهارده وتقدر تغيّره.</div>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label>ملاحظات</label>
+      <textarea name="note">{{ form.get('note', '') }}</textarea>
+    </div>
+  </div>
+  {% else %}
+  <div class="section">
+    <h3>القرار</h3>
+    <div class="grid">
+      <div>
+        <label>نوع القرار</label>
+        <select name="decision_type" id="dtype" required>
+          <option value="">— اختر نوع القرار —</option>
+          {% for t in options.decision_types %}
+          <option value="{{ t }}" {{ 'selected' if form.get('decision_type') == t }}>{{ t }}</option>
+          {% endfor %}
+          <option value="{{ new_type_value }}" {{ 'selected' if form.get('decision_type') == new_type_value }}>➕ نوع جديد…</option>
+        </select>
+        <input type="text" name="decision_type_new" id="dtype-new" placeholder="اكتب نوع القرار الجديد"
+               style="margin-top:6px; display:none" value="{{ form.get('decision_type_new', '') }}">
+        <div class="muted" style="min-height:18px">
+          القائمة هي أنواع القرارات الموجودة في ملفك. لو النوع مش موجود اختار «نوع جديد» واكتبه،
+          وهيفضل في القائمة بعد كده.
+        </div>
+      </div>
+      <div>
+        <label>رقم القرار</label>
+        <input type="text" name="decision_no" value="{{ form.get('decision_no', '') }}">
+      </div>
+      <div>
+        <label>من تاريخ</label>
+        <input type="text" data-date name="from_date" id="dec-from" value="{{ form.get('from_date', '')|day }}">
+      </div>
+      <div>
+        <label>المدة</label>
+        <div class="toolbar" style="align-items:flex-end; margin:0">
+          <div class="field"><label>سنين</label>
+            <input type="number" min="0" step="1" name="duration_years" id="dec-years"
+                   value="{{ form.get('duration_years', '') }}" size="3" style="width:70px"></div>
+          <div class="field"><label>شهور</label>
+            <input type="number" min="0" step="1" name="duration_months" id="dec-months"
+                   value="{{ form.get('duration_months', '') }}" size="3" style="width:70px"></div>
+          <div class="field"><label>أيام</label>
+            <input type="number" min="0" step="1" name="duration_days" id="dec-days"
+                   value="{{ form.get('duration_days', '') }}" size="3" style="width:70px"></div>
+        </div>
+        <div class="muted" style="margin-top:4px">الانتهاء المحسوب:
+          <strong id="dec-end-preview" class="ltr">—</strong></div>
+      </div>
+      <div>
+        <label>إلى تاريخ</label>
+        <input type="text" data-date name="to_date" id="dec-to" value="{{ form.get('to_date', '')|day }}">
+        <input type="hidden" name="date_source" id="dec-source"
+               value="{{ form.get('date_source', 'duration') }}">
+        <div class="muted" style="margin-top:4px">يتحسب من المدة، وتقدر تكتبه بنفسك لو القرار بينتهي في تاريخ معيّن.</div>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label>ملاحظات</label>
+      <textarea name="notes">{{ form.get('notes', '') }}</textarea>
+    </div>
+    <div style="margin-top:12px" id="hours-block">
+      <label>عدد الساعات (لقرار «ساعات خاصة» فقط)</label>
+      <input type="text" name="hours" id="decision-hours" value="{{ form.get('hours', '') }}"
+             placeholder="1 أو 2">
+      <div class="muted">بيتقرا في مراجعة البيان اليومي من القرار الساري اللي بيغطي الشهر.
+        لو القرار ساعات خاصة ومن غير رقم، بيظهر في المراجعة كـ«ساعات غير مسجلة».</div>
+    </div>
+    <div style="margin-top:12px" id="settle-block">
+      <label>تعديل بداية الخبرة (لقرار «تسوية» أو إجازة: خاصة / رعاية طفل / نصف وقت / إيقاف)</label>
+      <div class="toolbar" style="align-items:flex-end">
+        <div class="field">
+          <label>الخبرة محسوبة؟ (للتسوية)</label>
+          <select name="experience_counted">
+            <option value="">— غير محددة —</option>
+            <option value="خبرة" {{ 'selected' if form.get('experience_counted') == 'خبرة' }}>خبرة</option>
+            <option value="بدون" {{ 'selected' if form.get('experience_counted') == 'بدون' }}>بدون</option>
+          </select>
+        </div>
+        <div class="field"><label>سنوات</label>
+          <input type="text" name="leave_years" value="{{ form.get('leave_years', '') }}" size="4"></div>
+        <div class="field"><label>شهور</label>
+          <input type="text" name="leave_months" value="{{ form.get('leave_months', '') }}" size="4"></div>
+        <div class="field"><label>أيام</label>
+          <input type="text" name="leave_days" value="{{ form.get('leave_days', '') }}" size="4"></div>
+      </div>
+      <div class="muted">
+        التسوية: «الخبرة محسوبة؟» من غير تحديد بيوقف الحساب ويظهر سببه في شاشة التسويات.
+        الإجازة: المدة من الحقول دي، ولو فاضية بتتحسب من «من تاريخ» و«إلى تاريخ» (شاملة الطرفين).
+        «نصف وقت» بتتحسب نص المدة من التواريخ، وبتُقرَّب لأعلى لو طلع كسر يوم.
+        بداية الخبرة بعد التعديل بتتحسب في شاشة
+        <a href="{{ url_for('settlements.index') }}">التسويات والإجازات</a>، والترقيات بتتحسب منها.
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="toolbar">
+    <button class="btn">حفظ</button>
+    <a class="btn ghost" href="{{ url_for('records.index', kind=kind) }}">القائمة الكاملة</a>
+  </div>
+</form>
+
+<datalist id="region-list">
+  {% for r in options.regions %}<option value="{{ r }}">{% endfor %}
+</datalist>
+<datalist id="authority-list">
+  {% for a in options.authorities %}<option value="{{ a }}">{% endfor %}
+</datalist>
+<datalist id="dept-list">
+  {% for d in options.departments %}<option value="{{ d }}">{% endfor %}
+</datalist>
+
+<div class="card">
+  <h2 style="margin-top:0">آخر ما أدخلته</h2>
+  <div class="table-wrap">
+    <form method="post" id="recent-bulk"
+          action="{{ url_for('crud.bulk_delete', entity_name='decisions' if kind == 'decision' else 'transactions') }}"
+          class="toolbar" onsubmit="return confirmRecentBulk();">
+      <strong>متعلّم: <span id="recent-count">٠</span></strong>
+      <button class="btn red" type="submit">حذف المعلّم</button>
+      <span class="muted">بيروح سلة المحذوفات ويرجع منها.</span>
+    </form>
+    <table>
+      <thead><tr>
+        <th style="width:34px"><input type="checkbox" title="علّم الكل" onclick="toggleRecent(this)"></th>
+        <th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th>
+        <th>{{ 'وارد/صادر' if kind == 'transaction' else 'نوع القرار' }}</th>
+        <th>{{ 'القسم' if kind == 'transaction' else 'رقم القرار' }}</th>
+        <th>من تاريخ</th><th>إلى تاريخ</th><th>الموضوع / ملاحظات</th>
+      </tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr>
+          <td><input type="checkbox" class="recent-check" form="recent-bulk" name="ids"
+                     value="{{ r['id'] }}" onclick="countRecent()"></td>
+          <td>{{ r['code'] or '' }}</td>
+          <td>{{ r['name'] or '' }}</td>
+          <td>{{ r['region'] or '' }}</td>
+          <td>{{ r['kind_label'] or '' }}</td>
+          <td>{{ (r['department'] if kind == 'transaction' else r['decision_no']) or '' }}</td>
+          <td>{{ r['from_date']|day|ltr }}</td>
+          <td>{{ r['to_date']|ltr }}</td>
+          <td>{{ r['note'] or '' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9">لا يوجد إدخال بعد.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(function () {
+  var code = document.getElementById('emp-code');
+  var name = document.getElementById('emp-name');
+  var region = document.getElementById('emp-region');
+  var status = document.getElementById('lookup-status');
+  if (!code) { return; }
+  var timer = null, last = null;
+
+  function setStatus(text, cls) {
+    status.textContent = text || '';
+    status.className = 'muted' + (cls ? ' ' + cls : '');
+  }
+
+  function fill(field, value) {
+    if (!value) { return; }
+    if (!field.value.trim() || field.dataset.auto === '1') {
+      field.value = value;
+      field.dataset.auto = '1';
+    }
+  }
+
+  [name, region].forEach(function (f) {
+    f.addEventListener('input', function () { f.dataset.auto = '0'; });
+  });
+
+  function lookup() {
+    var value = code.value.trim();
+    if (value === last) { return; }
+    last = value;
+    if (!value) { setStatus(''); return; }
+    setStatus('بيدور على رقم الأداء...');
+    fetch('{{ url_for("entry.lookup") }}?code=' + encodeURIComponent(value))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.status === 'found') {
+          fill(name, data.employee.name);
+          fill(region, data.employee.region);
+          setStatus('تم جلب الاسم والمنطقة من ملف الموظفين.');
+        } else if (data.status === 'ambiguous') {
+          setStatus('أكتر من موظف بنفس الرقم (' + data.candidates.length +
+                    '). راجع رقم الأداء أو اكتب الاسم بنفسك.');
+        } else {
+          setStatus('الرقم ده مش موجود في ملف الموظفين. تقدر تكمل وتكتب الاسم والمنطقة بنفسك.');
+        }
+      })
+      .catch(function () { setStatus(''); });
+  }
+
+  code.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(lookup, 250);
+  });
+  code.addEventListener('blur', lookup);
+
+  // نفس دالة فورم القرارات: بتقبل 2026-12-21 و 21/12/2026 والأرقام العربية-الهندية،
+  // لأن حقل «من تاريخ» بيكتب نفسه dd/mm/yyyy (static/datefield.js).
+  var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  function latinDigits(text) {
+    return String(text || '').replace(/[٠-٩]/g, function (d) {
+      return String(AR_DIGITS.indexOf(d));
+    });
+  }
+  function parseISO(text) {
+    var value = latinDigits(text).trim();
+    var iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(value);
+    if (iso) { return new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3])); }
+    var dmy = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(value);
+    if (dmy) { return new Date(Date.UTC(+dmy[3], +dmy[2] - 1, +dmy[1])); }
+    return null;
+  }
+
+  function fmtISO(d) {
+    var y = d.getUTCFullYear();
+    var mo = ('0' + (d.getUTCMonth() + 1)).slice(-2);
+    var da = ('0' + d.getUTCDate()).slice(-2);
+    return y + '-' + mo + '-' + da;
+  }
+
+  // نفس قاعدة cases._compute_end: جمع بالميلادي مع سقف آخر الشهر، ثم يوم واحد أقل
+  function computeEnd(fromDate, duration, unit) {
+    var start = parseISO(fromDate);
+    if (!start) { return ''; }
+    if (duration === '' || duration === null || isNaN(Number(duration))) { return ''; }
+    if (!unit) { return ''; }
+    var n = Math.trunc(Number(duration));
+    if (n <= 0) { return ''; }        // مدة صفر = مفيش تاريخ (زي السيرفر)
+    var y = start.getUTCFullYear(), mo = start.getUTCMonth(), da = start.getUTCDate();
+    var u = (unit || 'm').toLowerCase();
+    var end;
+    if (u.indexOf('d') === 0) {
+      end = new Date(Date.UTC(y, mo, da + n));
+    } else if (u.indexOf('y') === 0) {
+      var ty = y + n;
+      var lastDay = new Date(Date.UTC(ty, mo + 1, 0)).getUTCDate();
+      end = new Date(Date.UTC(ty, mo, Math.min(da, lastDay)));
+    } else {
+      var total = mo + n;
+      var ty2 = y + Math.floor(total / 12);
+      var mo2 = ((total % 12) + 12) % 12;
+      var lastDay2 = new Date(Date.UTC(ty2, mo2 + 1, 0)).getUTCDate();
+      end = new Date(Date.UTC(ty2, mo2, Math.min(da, lastDay2)));
+    }
+    return fmtISO(new Date(end.getTime() - 86400000));
+  }
+
+  var endField = document.getElementById('end-date');
+  var fromField = document.querySelector('input[name="from_date"]');
+  var durationField = document.querySelector('input[name="duration"]');
+  var unitField = document.querySelector('select[name="interval"]');
+  if (endField && fromField && durationField && unitField) {
+    var refreshEnd = function () {
+      endField.value = computeEnd(fromField.value, durationField.value, unitField.value);
+    };
+    [fromField, durationField].forEach(function (f) { f.addEventListener('input', refreshEnd); });
+    unitField.addEventListener('change', refreshEnd);
+    refreshEnd();
+  }
+
+  var modeField = document.getElementById('emp-mode');
+  var singleBlock = document.getElementById('single-block');
+  var batchBlock = document.getElementById('batch-block');
+  var batchCodes = document.getElementById('batch-codes');
+  var batchTable = document.getElementById('batch-table');
+  var batchWrap = document.getElementById('batch-table-wrap');
+  var batchCount = document.getElementById('batch-count');
+  var batchCheck = document.getElementById('batch-check');
+
+  function applyMode() {
+    if (!modeField) { return; }
+    var batch = modeField.value === 'batch';
+    if (singleBlock) { singleBlock.style.display = batch ? 'none' : ''; }
+    if (batchBlock) { batchBlock.style.display = batch ? '' : 'none'; }
+    if (batch && batchCodes) { batchCodes.focus(); }
+  }
+
+  function renderBatch(data) {
+    if (!batchTable) { return; }
+    batchTable.innerHTML = '';
+    var addRow = function (code, name, region, status, removable) {
+      var tr = document.createElement('tr');
+      [code, name, region, status].forEach(function (value) {
+        var td = document.createElement('td');
+        td.textContent = value || '';
+        tr.appendChild(td);
+      });
+      var actions = document.createElement('td');
+      if (removable) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn small red';
+        button.textContent = 'حذف';
+        button.addEventListener('click', function () {
+          var kept = batchCodes.value.split(/\r?\n|,|;|،/).filter(function (item) {
+            return item.trim() !== '' && item.trim() !== code;
+          });
+          batchCodes.value = kept.join('\n');
+          runCheck();
+        });
+        actions.appendChild(button);
+      }
+      tr.appendChild(actions);
+      batchTable.appendChild(tr);
+    };
+    data.resolved.forEach(function (row) {
+      addRow(row.code, row.name, row.region, 'هيتسجل', true);
+    });
+    data.problems.forEach(function (row) {
+      addRow(row.code, '', '', row.reason, false);
+    });
+    (data.duplicates || []).forEach(function (code) {
+      addRow(code, '', '', 'مكرر في القائمة، هيتسجل مرة واحدة', false);
+    });
+    batchWrap.style.display = '';
+    var parts = [];
+    if (data.count) { parts.push('هيتسجل ' + data.count + ' معاملة'); }
+    if (data.problems.length) { parts.push(data.problems.length + ' رقم هيتخطى'); }
+    if (!data.count && !data.problems.length) { parts.push('مفيش أرقام'); }
+    batchCount.textContent = parts.join(' — ');
+  }
+
+  function runCheck() {
+    if (!batchCodes) { return; }
+    var text = batchCodes.value.trim();
+    if (!text) {
+      batchTable.innerHTML = '';
+      batchWrap.style.display = 'none';
+      batchCount.textContent = '';
+      return;
+    }
+    var body = new FormData();
+    body.append('codes', batchCodes.value);
+    fetch('{{ url_for("entry.resolve") }}', { method: 'POST', body: body })
+      .then(function (r) { return r.json(); })
+      .then(renderBatch)
+      .catch(function () { batchCount.textContent = ''; });
+  }
+
+  if (modeField) {
+    modeField.addEventListener('change', applyMode);
+    applyMode();
+  }
+  if (batchCheck) { batchCheck.addEventListener('click', runCheck); }
+  if (batchCodes) { batchCodes.addEventListener('blur', runCheck); }
+
+  var answerField = document.getElementById('answer');
+  var answerOther = document.getElementById('answer-other');
+  var dateAnswer = document.getElementById('date-answer');
+  var PENDING = {{ answer_pending|tojson }};
+  var TODAY = {{ today|tojson }};
+
+  if (answerField && answerOther) {
+    var toggleAnswer = function () {
+      var isOther = answerField.value === {{ answer_new_value|tojson }};
+      answerOther.style.display = isOther ? '' : 'none';
+      if (isOther) { answerOther.focus(); }
+    };
+    answerField.addEventListener('change', toggleAnswer);
+    toggleAnswer();
+  }
+
+  if (answerField && dateAnswer) {
+    dateAnswer.addEventListener('input', function () { dateAnswer.dataset.auto = '0'; });
+    // «لم يتم الرد» = تاريخ الرد فاضي ومقفول؛ أول ما تختار رد بيتفتح بتاريخ النهارده
+    var lockAnswerDate = function () {
+      var chosen = answerField.value;
+      var isPending = (chosen === '' || chosen === PENDING);
+      if (isPending) {
+        dateAnswer.value = '';
+        dateAnswer.disabled = true;
+        dateAnswer.style.background = '#f2f3f5';
+      } else {
+        dateAnswer.disabled = false;
+        dateAnswer.style.background = '';
+        if (!dateAnswer.value.trim()) {
+          dateAnswer.value = TODAY;
+          dateAnswer.dataset.auto = '1';
+        }
+      }
+    };
+    answerField.addEventListener('change', lockAnswerDate);
+    lockAnswerDate();
+  }
+
+  var dtype = document.getElementById('dtype');
+  var dtypeNew = document.getElementById('dtype-new');
+  if (dtype && dtypeNew) {
+    var toggle = function () {
+      var isNew = dtype.value === {{ new_type_value|tojson }};
+      dtypeNew.style.display = isNew ? '' : 'none';
+      if (isNew) { dtypeNew.focus(); }
+    };
+    dtype.addEventListener('change', toggle);
+    toggle();
+  }
+})();
+</script>
+<script>
+(function () {
+  var from = document.getElementById('dec-from');
+  var to = document.getElementById('dec-to');
+  var years = document.getElementById('dec-years');
+  var months = document.getElementById('dec-months');
+  var days = document.getElementById('dec-days');
+  var preview = document.getElementById('dec-end-preview');
+  if (!from || !to || !years || !months || !days) { return; }
+  // آخر خانة اتعدّلت هي اللي تحكم: المدة → تحسب التاريخ، والتاريخ → يحسب المدة.
+  var source = document.getElementById('dec-source');
+  var lastEdited = (source && source.value === 'to_date') ? 'to_date' : 'duration';
+  function markSource(value) {
+    lastEdited = value;
+    if (source) { source.value = value; }
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  var AR = '٠١٢٣٤٥٦٧٨٩';
+  function latin(text) {
+    return String(text || '').replace(/[٠-٩]/g, function (d) { return String(AR.indexOf(d)); });
+  }
+  function parseDate(value) {
+    var text = latin(value).trim();
+    var iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) { return {y: +iso[1], m: +iso[2], d: +iso[3]}; }
+    var dmy = text.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+    if (dmy) { return {y: +dmy[3], m: +dmy[2], d: +dmy[1]}; }
+    return null;
+  }
+  function compute() {
+    var start = parseDate(from.value);
+    if (!start) { return ''; }
+    var y = parseInt(years.value || '0', 10) || 0;
+    var m = parseInt(months.value || '0', 10) || 0;
+    var d = parseInt(days.value || '0', 10) || 0;
+    if (!y && !m && !d) { return ''; }
+    var total = (start.m - 1) + y * 12 + m;
+    var ty = start.y + Math.floor(total / 12);
+    var tm = ((total % 12) + 12) % 12;
+    var lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+    var end = new Date(Date.UTC(ty, tm, Math.min(start.d, lastDay)));
+    end = new Date(end.getTime() + d * 86400000 - 86400000);
+    return pad(end.getUTCDate()) + '/' + pad(end.getUTCMonth() + 1) + '/' + end.getUTCFullYear();
+  }
+  // المدة بين تاريخين بنفس القاعدة الشاملة (النهاية = البداية + المدة - ١ يوم)
+  function splitDates(start, end) {
+    var e = new Date(Date.UTC(end.y, end.m - 1, end.d + 1));
+    var y = e.getUTCFullYear() - start.y;
+    var m = (e.getUTCMonth() + 1) - start.m;
+    var d = e.getUTCDate() - start.d;
+    if (d < 0) {
+      m -= 1;
+      d += new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth(), 0)).getUTCDate();
+    }
+    if (m < 0) { y -= 1; m += 12; }
+    return {y: Math.max(y, 0), m: Math.max(m, 0), d: Math.max(d, 0)};
+  }
+  function fillDuration() {
+    var start = parseDate(from.value);
+    var end = parseDate(to.value);
+    if (!start || !end) { return; }
+    var parts = splitDates(start, end);
+    years.value = parts.y;
+    months.value = parts.m;
+    days.value = parts.d;               // مش بنطلق حدث، فمفيش دورة لا نهائية
+  }
+  function refresh() {
+    if (lastEdited === 'to_date') {
+      fillDuration();                    // التاريخ هو المصدر: المدة تتحسب منه
+      preview.textContent = to.value || '—';
+      return;
+    }
+    var value = compute();
+    preview.textContent = value || '—';
+    to.value = value;                    // المدة هي المصدر: التاريخ يتحسب منها
+  }
+  [from, years, months, days].forEach(function (field) {
+    field.addEventListener('input', function () { markSource('duration'); refresh(); });
+    field.addEventListener('change', function () { markSource('duration'); refresh(); });
+  });
+  to.addEventListener('input', function () {
+    markSource('to_date');
+    fillDuration();
+    preview.textContent = to.value || '—';
+  });
+  refresh();
+})();
+</script>
+{% if saved_row_id %}
+<div class="card" id="attachments-card">
+  <h2 style="margin-top:0">مرفقات السجل المحفوظ (رقم {{ saved_row_id }})</h2>
+  <form id="attach-form" class="toolbar" style="margin:0" enctype="multipart/form-data">
+    <div class="field" style="flex:1"><label>أضف مرفق</label>
+      <input type="file" name="entry_file" id="attach-input" multiple></div>
+    <button class="btn small" type="submit">ارفع</button>
+    <span class="muted" id="attach-status"></span>
+  </form>
+  <div id="attach-list" class="files-grid" style="margin:12px 0 0">
+    {% for item in attachments %}
+      <div class="file-tile">
+        {% if item.kind == 'image' %}
+        <a href="{{ url_for('employees.view_file', file_id=item.id) }}" target="_blank">
+          <img src="{{ url_for('employees.view_file', file_id=item.id) }}" alt="{{ item.original_name }}"></a>
+        {% elif item.kind == 'pdf' %}
+        <a class="file-placeholder" href="{{ url_for('employees.view_file', file_id=item.id) }}"
+           target="_blank">PDF — اضغط للفتح</a>
+        {% else %}
+        <div class="file-placeholder">{{ item.kind_label }}</div>
+        {% endif %}
+        <div class="file-meta">
+          <a class="file-name" href="{{ url_for('employees.view_file', file_id=item.id) }}"
+             target="_blank">{{ item.original_name }}</a>
+          <div class="muted">{{ item.kind_label }} · {{ item.size_text }}</div>
+        </div>
+      </div>
+    {% else %}
+      <p class="muted">مفيش مرفقات على السجل ده لسه.</p>
+    {% endfor %}
+  </div>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('attach-form');
+  if (!form) { return; }
+  var input = document.getElementById('attach-input');
+  var list = document.getElementById('attach-list');
+  var status = document.getElementById('attach-status');
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!input.files.length) { return; }
+    status.textContent = 'بيرفع…';
+    var data = new FormData();
+    for (var i = 0; i < input.files.length; i++) { data.append('entry_file', input.files[i]); }
+    fetch('{{ url_for("entry.attachments", kind=kind, row_id=saved_row_id) }}',
+          {method: 'POST', body: data})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        if (!payload.ok) { status.textContent = payload.error || 'ما اترفعش'; return; }
+        list.innerHTML = '';
+        payload.files.forEach(function (file) {
+          var tile = document.createElement('div');
+          tile.className = 'file-tile';
+          var preview;
+          if (file.kind === 'صورة') {
+            preview = document.createElement('a');
+            preview.href = file.view_url; preview.target = '_blank';
+            var img = document.createElement('img');
+            img.src = file.view_url; img.alt = file.name;
+            preview.appendChild(img);
+          } else {
+            preview = document.createElement('a');
+            preview.className = 'file-placeholder';
+            preview.href = file.view_url; preview.target = '_blank';
+            preview.textContent = file.kind === 'PDF' ? 'PDF — اضغط للفتح' : file.kind;
+          }
+          tile.appendChild(preview);
+          var meta = document.createElement('div');
+          meta.className = 'file-meta';
+          var link = document.createElement('a');
+          link.className = 'file-name'; link.href = file.url; link.textContent = file.name;
+          var note = document.createElement('div');
+          note.className = 'muted';
+          note.textContent = file.kind + ' · ' + file.size;
+          meta.appendChild(link); meta.appendChild(note);
+          tile.appendChild(meta);
+          list.appendChild(tile);
+        });
+        if (!payload.files.length) {
+          list.innerHTML = '<p class="muted">مفيش مرفقات على السجل ده لسه.</p>';
+        }
+        input.value = '';
+        status.textContent = 'اترفع وظهر في القائمة';
+      })
+      .catch(function () { status.textContent = 'حصلت مشكلة في الرفع'; });
+  });
+})();
+</script>
+{% endif %}
+
+<script>
+function _arNum(n) {
+  return String(n).split('').map(function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d] || d; }).join('');
+}
+function countRecent() {
+  var boxes = document.querySelectorAll('.recent-check');
+  var count = 0;
+  for (var i = 0; i < boxes.length; i++) { if (boxes[i].checked) { count++; } }
+  var label = document.getElementById('recent-count');
+  if (label) { label.textContent = _arNum(count); }
+}
+function toggleRecent(box) {
+  var boxes = document.querySelectorAll('.recent-check');
+  for (var i = 0; i < boxes.length; i++) { boxes[i].checked = box.checked; }
+  countRecent();
+}
+function confirmRecentBulk() {
+  var count = document.querySelectorAll('.recent-check:checked').length;
+  if (!count) { alert('ما اخترتش أي سجل'); return false; }
+  return confirm('حذف ' + _arNum(count) + ' سجل؟ بيروحوا سلة المحذوفات ويرجعوا منها.');
+}
+document.addEventListener('DOMContentLoaded', countRecent);
+</script>
+{% endblock %}

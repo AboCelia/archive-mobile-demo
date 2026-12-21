@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}أقسام السيرة الذاتية — {{ row.name }}{% endblock %}
+{% block content %}
+<h1>أقسام السيرة الذاتية (اختيارية) — {{ row.name }}</h1>
+<p class="muted">الأقسام دي بتظهر في السي في بس لو مكتوب فيها حاجة. السي في نفسه في
+  <a href="{{ url_for('employees.cv_view', key=row.code) }}">صفحة السي في</a>.</p>
+<div class="card">
+  <form method="post" action="{{ url_for('employees.cv_save', key=row.code) }}">
+    <div class="grid">
+      <div class="field"><label>نبذة قصيرة تحت الاسم</label>
+        <textarea name="summary">{{ sections.summary }}</textarea></div>
+      <div class="field"><label>الدورات (سطر لكل دورة)</label>
+        <textarea name="courses">{{ sections.courses }}</textarea></div>
+      <div class="field"><label>اللغات (سطر لكل لغة)</label>
+        <textarea name="languages">{{ sections.languages }}</textarea></div>
+      <div class="field"><label>المهارات (سطر لكل مهارة)</label>
+        <textarea name="skills">{{ sections.skills }}</textarea></div>
+    </div>
+    <button class="btn">حفظ الأقسام</button>
+    <a class="btn ghost" href="{{ url_for('employees.cv_view', key=row.code) }}">رجوع للسي في</a>
+  </form>
+</div>
+{% endblock %}

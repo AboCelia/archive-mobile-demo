@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}{{ entity.singular }}{% if entity.table == 'decisions' %}
+<div class="muted" style="margin-top:8px">الانتهاء المحسوب من المدة: <strong id="dec-preview" class="ltr">—</strong></div>
+<script>
+(function () {
+  var from = document.querySelector('input[name="from_date"]');
+  var to = document.querySelector('input[name="to_date"]');
+  var years = document.querySelector('input[name="duration_years"]');
+  var months = document.querySelector('input[name="duration_months"]');
+  var days = document.querySelector('input[name="duration_days"]');
+  var preview = document.getElementById('dec-preview');
+  if (!from || !to || !years || !months || !days) { return; }
+  var manual = !!to.value;
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function compute() {
+    if (!from.value) { return ''; }
+    var y = parseInt(years.value || '0', 10) || 0;
+    var m = parseInt(months.value || '0', 10) || 0;
+    var d = parseInt(days.value || '0', 10) || 0;
+    if (!y && !m && !d) { return ''; }
+    var start = new Date(from.value + 'T00:00:00Z');
+    var total = start.getUTCMonth() + y * 12 + m;
+    var ty = start.getUTCFullYear() + Math.floor(total / 12);
+    var tm = ((total % 12) + 12) % 12;
+    var lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+    var end = new Date(Date.UTC(ty, tm, Math.min(start.getUTCDate(), lastDay)));
+    end = new Date(end.getTime() + d * 86400000 - 86400000);
+    return end.getUTCFullYear() + '-' + pad(end.getUTCMonth() + 1) + '-' + pad(end.getUTCDate());
+  }
+  function refresh() {
+    var value = compute();
+    preview.textContent = value || '—';
+    if (!manual) { to.value = value; }
+  }
+  [from, years, months, days].forEach(function (field) {
+    field.addEventListener('input', refresh);
+    field.addEventListener('change', refresh);
+  });
+  to.addEventListener('input', function () { manual = !!to.value; });
+  refresh();
+})();
+</script>
+{% endif %}
+{% if entity.table == 'attendance' %}
+<div class="card">
+  <h2 style="margin-top:0">ابحث برقم الأداء قبل الإضافة</h2>
+  <div class="toolbar">
+    <div class="field"><label>رقم الأداء</label>
+      <input type="text" id="att-code" placeholder="اكتب رقم الأداء"></div>
+    <button class="btn small" type="button" id="att-search">ابحث</button>
+    <span class="muted" id="att-status"></span>
+  </div>
+  <div id="att-result" style="margin-top:10px"></div>
+  <div id="att-history" style="margin-top:10px"></div>
+</div>
+<script>
+(function () {
+  var codeField = document.getElementById('att-code');
+  var button = document.getElementById('att-search');
+  var status = document.getElementById('att-status');
+  var result = document.getElementById('att-result');
+  var history = document.getElementById('att-history');
+  if (!button) { return; }
+  function esc(text) {
+    return String(text === null || text === undefined ? '' : text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function run() {
+    var code = (codeField.value || '').trim();
+    if (!code) { status.textContent = 'اكتب رقم الأداء الأول'; return; }
+    status.textContent = 'بيدور…';
+    result.innerHTML = '';
+    history.innerHTML = '';
+    fetch('{{ url_for("crud.attendance_lookup") }}?code=' + encodeURIComponent(code))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.status === 'not_found') {
+          status.textContent = 'رقم الأداء ' + esc(data.code) + ' مش موجود في ملف الموظفين — مفيش سجل هيتضاف.';
+          return;
+        }
+        if (data.status === 'ambiguous') {
+          status.textContent = 'الرقم بيطابق أكتر من موظف: ' +
+            data.candidates.map(function (c) { return esc(c.code) + ' — ' + esc(c.name); }).join(' / ');
+          return;
+        }
+        var employee = data.employee;
+        status.textContent = 'اتلاقى';
+        result.innerHTML = '<p><strong>' + esc(employee.name) + '</strong> — رقم ' +
+          esc(employee.code) + ' · القسم: ' + esc(employee.department || '—') +
+          ' · المنطقة: ' + esc(employee.region || '—') + '</p>';
+        // تعبئة رقم الأداء والاسم والمنطقة في الفورم لو موجودين
+        [['code', employee.code], ['name', employee.name], ['region', employee.region]].forEach(function (pair) {
+          var field = document.querySelector('input[name="' + pair[0] + '"]');
+          if (field && !field.value) { field.value = pair[1] || ''; }
+        });
+        if (data.history && data.history.length) {
+          var rows = data.history.map(function (row) {
+            return '<tr><td class="ltr">' + esc(row.from_date) + '</td><td class="ltr">' +
+              esc(row.to_date) + '</td><td>' + esc(row.site) + '</td><td class="ltr">' +
+              esc(row.check_in) + '</td><td class="ltr">' + esc(row.check_out) + '</td><td>' +
+              esc(row.note) + '</td></tr>';
+          }).join('');
+          history.innerHTML = '<h3 style="margin:0 0 6px">سجلات الحضور المسجّلة قبل كده</h3>' +
+            '<div class="table-wrap" style="max-height:40vh"><table><thead><tr><th>من تاريخ</th>' +
+            '<th>إلى تاريخ</th><th>الموقع</th><th>الحضور</th><th>الانصراف</th><th>ملاحظات</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<p class="muted">السجل الجديد هيتضاف بتاريخ تختاره أنت، والسجلات دي ما بتتغيّرش.</p>';
+        } else {
+          history.innerHTML = '<p class="muted">مفيش سجلات حضور مسجّلة للموظف ده.</p>';
+        }
+      })
+      .catch(function () { status.textContent = 'حصلت مشكلة في البحث'; });
+  }
+  button.addEventListener('click', run);
+  codeField.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); run(); }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
+{% block content %}
+<h1>{{ 'تعديل' if row else 'إضافة' }} {{ entity.singular }}</h1>
+
+<div class="record-split">
+<div class="record-main">
+<form method="post" class="card">
+  <input type="hidden" name="kind" value="{{ entity_name }}">
+  {% if errors %}
+  <div class="notice" style="border-color:#c0392b; background:#fdecea">
+    <strong>ما اتحفظش:</strong>
+    <ul style="margin:6px 0 0">
+      {% for message in errors %}<li>{{ message }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <div class="grid">
+    {% for name, label, kind in entity.fields %}
+    <div{% if kind == 'hidden' %} style="display:none"{% endif %}>
+      <label>{{ label }}</label>
+      {% if kind == 'textarea' %}
+        <textarea name="{{ name }}">{{ row[name] if row and row[name] is not none else '' }}</textarea>
+      {% elif kind == 'employee' %}
+        {% set current = (row[name] if row and row[name] is not none else '')|string %}
+        <select name="{{ name }}">
+          <option value="">— اختر —</option>
+          {% for o in options.employees %}
+          <option value="{{ o.value }}" {{ 'selected' if current == o.value|string }}>{{ o.label }}</option>
+          {% endfor %}
+          {% if current and current not in options.employees|map(attribute='value')|map('string')|list %}
+          <option value="{{ current }}" selected>{{ current }} (مش في القائمة)</option>
+          {% endif %}
+        </select>
+      {% elif kind in ('region', 'dtype', 'dept', 'next_action') %}
+        {% set current = (row[name] if row and row[name] is not none else '')|string %}
+        {% set choices = options.regions if kind == 'region' else (options.decision_types if kind == 'dtype' else (options.departments if kind == 'dept' else next_actions)) %}
+        <select name="{{ name }}">
+          <option value="">— اختر —</option>
+          {% for o in choices %}
+            {% if kind == 'next_action' %}
+            <option value="{{ o }}" {{ 'selected' if current == o }}>{{ o }}</option>
+            {% else %}
+            <option value="{{ o.value }}" {{ 'selected' if current == o.value|string }}>{{ o.label or o.value }}</option>
+            {% endif %}
+          {% endfor %}
+          {% if current and (kind == 'next_action' and current not in choices or kind != 'next_action' and current not in choices|map(attribute='value')|map('string')|list) %}
+          <option value="{{ current }}" selected>{{ current }} (مش في القائمة)</option>
+          {% endif %}
+        </select>
+      {% elif kind == 'duration' %}
+        {% set cur_duration = (row['duration'] if row and row['duration'] is not none else '')|string %}
+        {% set cur_interval = (row['interval'] if row and row['interval'] is not none else 'm')|string %}
+        <select class="duration-preset" data-target="{{ name }}">
+          <option value="">— اختر المدة —</option>
+          <option value="1|m">شهر</option>
+          <option value="3|m">٣ شهور</option>
+          <option value="6|m">٦ شهور</option>
+          <option value="1|y">سنة</option>
+          <option value="2|y">سنتين</option>
+          <option value="3|y">٣ سنين</option>
+          <option value="custom">مدة مخصصة</option>
+        </select>
+        <input type="hidden" name="duration" value="{{ cur_duration }}">
+        <input type="hidden" name="interval" value="{{ cur_interval }}">
+        <div class="muted" style="font-size:12px; margin-top:2px">
+          المدة الحالية: {{ cur_duration or '—' }} {{ {'m': 'شهر', 'y': 'سنة', 'd': 'يوم'}.get(cur_interval, '') }}
+        </div>
+      {% elif kind == 'hidden' %}
+        <input type="hidden" name="{{ name }}"
+               value="{{ row[name] if row and row[name] is not none else 'm' }}">
+      {% elif kind == 'date' %}
+        <input type="text" data-date name="{{ name }}"
+               value="{{ row[name] if row and row[name] is not none else ''|day }}">
+      {% elif kind == 'number' %}
+        <input type="number" step="any" name="{{ name }}"
+               value="{{ row[name] if row and row[name] is not none else '' }}">
+      {% else %}
+        <input type="text" name="{{ name }}"
+               value="{{ row[name] if row and row[name] is not none else '' }}">
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <datalist id="emp-list">
+    {% for o in options.employees %}<option value="{{ o.value }}">{{ o.label }}</option>{% endfor %}
+  </datalist>
+  <datalist id="region-list">
+    {% for o in options.regions %}<option value="{{ o.value }}">{% endfor %}
+  </datalist>
+  <datalist id="dtype-list">
+    {% for o in options.decision_types %}<option value="{{ o.value }}">{% endfor %}
+  </datalist>
+  <datalist id="dept-list">
+    {% for o in options.departments %}<option value="{{ o.value }}">{% endfor %}
+  </datalist>
+
+  <script>
+  /* المدة قائمة اختيار: بتحدد duration/interval و«إلى تاريخ» من «من تاريخ» */
+  (function () {
+    var preset = document.querySelector('select.duration-preset');
+    if (!preset) { return; }
+    var form = preset.closest('form');
+    var duration = form.querySelector('input[name="duration"]');
+    var interval = form.querySelector('input[name="interval"]');
+    var fromField = form.querySelector('input[name="from_date"]');
+    var toField = form.querySelector('input[name="end_date"]');
+    function computeEnd() {
+      if (!fromField || !toField || !duration.value) { return; }
+      var parts = (fromField.value || '').split('/');
+      if (parts.length !== 3) { return; }
+      var day = parseInt(parts[0], 10), month = parseInt(parts[1], 10) - 1, year = parseInt(parts[2], 10);
+      var start = new Date(year, month, day);
+      if (isNaN(start.getTime())) { return; }
+      var end = new Date(start.getTime());
+      var count = parseInt(duration.value, 10) || 0;
+      if ((interval.value || 'm') === 'y') { end.setFullYear(end.getFullYear() + count); }
+      else if ((interval.value || 'm') === 'd') { end.setDate(end.getDate() + count); }
+      else { end.setMonth(end.getMonth() + count); }
+      end.setDate(end.getDate() - 1);
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      toField.value = pad(end.getDate()) + '/' + pad(end.getMonth() + 1) + '/' + end.getFullYear();
+    }
+    preset.addEventListener('change', function () {
+      if (preset.value === 'custom') {
+        duration.value = ''; interval.value = 'm';
+        return;
+      }
+      var bits = preset.value.split('|');
+      duration.value = bits[0]; interval.value = bits[1];
+      computeEnd();
+    });
+  })();
+  </script>
+  <div class="toolbar" style="margin-top:16px">
+    <button class="btn">حفظ</button>
+    <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name=entity_name) }}">رجوع</a>
+  </div>
+</form>
+
+  {% if row and row['id'] and entity.table in ('decisions', 'transactions') %}
+    {% set owner = 'decision' if entity.table == 'decisions' else 'transaction' %}
+    {% with owner=owner, owner_id=row['id'], files=attachments or [] %}
+      {% include "_attachments_live.html" %}
+    {% endwith %}
+  {% endif %}
+
+  {% if row and row['id'] %}
+  <div class="section" style="margin-top:14px">
+    <h3>المرفقات</h3>
+    {% if attachments %}
+    <ul>
+      {% for f in attachments %}
+      <li>
+        <a href="{{ url_for('employees.view_file', file_id=f['id']) }}" target="_blank">{{ f['original_name'] }}</a>
+        <span class="muted">{{ f['kind_label'] }} · {{ f['size_text'] }}{% if f['category'] %} · {{ f['category'] }}{% endif %} · {{ f['added_at']|ltr }}</span>
+        {% if not f['exists'] %}<span class="badge no">الملف مش موجود على القرص</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">مفيش مرفقات على السجل ده.</p>
+    {% endif %}
+    <a class="btn small ghost" href="{{ url_for('crud.record_files_view', entity_name=entity_name, row_id=row['id']) }}">إضافة أو عرض المرفقات</a>
+  </div>
+  {% endif %}
+
+
+</div>
+
+<div class="record-side">
+  <div class="card">
+    <h2 style="margin-top:0">صورة السجل</h2>
+    {% if record_images %}
+      {% set first = record_images[0] %}
+      <div class="a4-frame">
+        {% if first.exists %}
+        <a href="{{ url_for('employees.archive_image_view', file_id=first.id) }}" target="_blank"
+           title="افتح الصورة بحجمها الكامل">
+          <img src="{{ url_for('employees.archive_image_view', file_id=first.id) }}"
+               alt="صورة السجل" class="a4-image">
+        </a>
+        {% else %}
+        <div style="padding:12px">
+          <p class="badge no" style="margin:0 0 8px">الملف مش موجود على القرص</p>
+          <p class="muted" style="margin:0 0 6px">المسار في الأكسس:
+            <span class="ltr">{{ first.path_original }}</span></p>
+          <p class="muted" style="margin:0">دوّرت في:</p>
+          <ul class="muted" style="margin:4px 0 0;padding-inline-start:18px">
+            {% for path in first.tried %}<li><span class="ltr">{{ path }}</span></li>{% endfor %}
+          </ul>
+          <p class="muted" style="margin:8px 0 0">لو الملفات عندك في مجلد تاني، حدّده من
+            الإعدادات ← «مجلد صور السجلات القديمة».</p>
+        </div>
+        {% endif %}
+      </div>
+      <p class="muted" style="margin:8px 0 0">صور السجل القديمة من الأكسس
+        ({{ record_images|length|ar }}){% if first.exists %} — دوس على الصورة تفتحها كاملة{% endif %}.</p>
+      {% if record_images|length > 1 %}
+      <div class="thumb-strip">
+        {% for image in record_images %}
+        <a href="{{ url_for('employees.archive_image_view', file_id=image.id) }}" target="_blank"
+           class="thumb" title="{{ image.name }}">
+          <img src="{{ url_for('employees.archive_image_view', file_id=image.id) }}" alt="{{ image.name }}">
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% else %}
+      <p class="muted" style="margin:0">مفيش صور قديمة مربوطة بالسجل ده.
+        المرفقات الحديثة في قسم «المرفقات» فوق.</p>
+    {% endif %}
+  </div>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}قرارات أوراكل{% endblock %}
+{% block content %}
+<h1>قرارات أوراكل</h1>
+
+<div class="notice">
+  بيانات <strong>مستوردة من أوراكل للبحث بس</strong> — ما بتتعدّلش من هنا.
+  <br><strong>مفتاح القرار: رقم الأداء + رقم القرار + تاريخ القرار</strong> (التلاتة مع بعض).
+  الاستيراد بيمنع التكرار بالمفتاح ده: القرار الموجود بنفس المفتاح ما بيتضافش تاني،
+  والجديد بس هو اللي بيتضاف، وتقرير الاستيراد بيقول كام جديد اتضاف وكام موجود اتخطى وليه.
+</div>
+
+{% if can_modify %}
+<div class="card">
+  <h2 style="margin-top:0">استيراد من أوراكل (xlsx / csv)</h2>
+  <p class="muted" style="margin-top:0">أعمدة متعرّفة: رقم القرار، رقم الأداء، الاسم، نوع القرار،
+    من تاريخ، إلى تاريخ، المنطقة، ملاحظات.</p>
+  <p class="muted">الاستيراد بقى في مكان واحد: <a href="{{ url_for('import_center.index') }}">شاشة الاستيراد</a>.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:1"><label>بحث برقم الأداء أو الاسم</label>
+      <input type="text" name="q" value="{{ request.args.get('q', '') }}"
+             placeholder="رقم الأداء أو جزء من الاسم"></div>
+    <div class="field"><label>رقم القرار</label>
+      <input type="text" name="d_no" value="{{ request.args.get('d_no', '') }}"
+             placeholder="رقم القرار" class="ltr"></div>
+    <div class="field"><label>نوع القرار</label>
+      <select name="decision_type"><option value="">الكل</option>
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if request.args.get('decision_type') == t }}>{{ t }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>المنطقة</label>
+      <select name="region"><option value="">الكل</option>
+        {% for r in regions %}<option value="{{ r }}" {{ 'selected' if request.args.get('region') == r }}>{{ r }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>من تاريخ القرار</label><input type="text" data-date name="start" value="{{ request.args.get('start', '')|day }}"></div>
+    <div class="field"><label>إلى تاريخ</label><input type="text" data-date name="end" value="{{ request.args.get('end', '')|day }}"></div>
+    <button class="btn">اعرض</button>
+    <a class="btn ghost" href="{{ url_for('oracle.index') }}">بحث جديد</a>
+  </form>
+  <p class="muted">النتائج: {{ total }} — اللي من غير رد: {{ unanswered }}</p>
+</div>
+
+{% if can_modify %}
+<div class="card">
+  <form method="post" action="{{ url_for('oracle.answer_all') }}" class="toolbar" style="margin:0"
+        onsubmit="return confirm('يختم «تم الرد» بتاريخ اليوم على كل صفوف النتائج المفلترة الظاهرة؟');">
+    <input type="hidden" name="qs" value="{{ request.query_string.decode() }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="btn gold">تم التنفيذ — على النتائج المفلترة</button>
+    <span class="muted">بيختم الرد وتاريخ اليوم على النتائج الحالية، وتاريخ مكتوب قبل كده ما بيتغيّرش.</span>
+  </form>
+</div>
+{% endif %}
+
+{% if can_edit %}
+<form method="post" action="{{ url_for('oracle.bulk_delete') }}" id="oracle-bulk" class="toolbar"
+      onsubmit="return confirmOracleBulk();">
+  <strong>متعلّم: <span id="oracle-count">٠</span></strong>
+  <button class="btn red" type="submit">حذف المعلّم</button>
+  <span class="muted">الحذف بيروح سلة المحذوفات (مش نهائي) وبيتسجّل في سجل النشاط.</span>
+</form>
+<script>
+function _arNum2(n) {
+  return String(n).split('').map(function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d] || d; }).join('');
+}
+function countOracle() {
+  var boxes = document.querySelectorAll('.oracle-check');
+  var count = 0;
+  for (var i = 0; i < boxes.length; i++) { if (boxes[i].checked) { count++; } }
+  var label = document.getElementById('oracle-count');
+  if (label) { label.textContent = _arNum2(count); }
+}
+function toggleOracle(box) {
+  var boxes = document.querySelectorAll('.oracle-check');
+  for (var i = 0; i < boxes.length; i++) { boxes[i].checked = box.checked; }
+  countOracle();
+}
+function confirmOracleBulk() {
+  var count = document.querySelectorAll('.oracle-check:checked').length;
+  if (!count) { alert('ما اخترتش أي قرار'); return false; }
+  return confirm('حذف ' + _arNum2(count) + ' قرار؟ بيروحوا سلة المحذوفات ويرجعوا منها.');
+}
+document.addEventListener('DOMContentLoaded', countOracle);
+</script>
+{% endif %}
+<div class="table-wrap">
+<table>
+  <thead><tr>{% if can_edit %}<th style="width:34px"><input type="checkbox"
+        onclick="toggleOracle(this)" title="علّم الكل"></th>{% endif %}
+    {% for key, label in columns %}<th>{{ label }}</th>{% endfor %}
+  {% if can_edit %}<th>إجراءات</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% if can_edit %}<td><input type="checkbox" class="oracle-check" form="oracle-bulk"
+            name="ids" value="{{ row['id'] }}" onclick="countOracle()"></td>{% endif %}
+      {% for key, label in columns %}
+        {% if key in ('employee_code','decision_no','from_date','to_date','date_answer') %}
+          <td class="ltr">{{ row[key] or '' }}</td>
+        {% else %}<td>{{ row[key] or '' }}</td>{% endif %}
+      {% endfor %}
+      {% if can_edit %}
+      <td>
+        <form method="post" action="{{ url_for('oracle.delete_row', row_id=row['id']) }}"
+              style="display:inline"
+              onsubmit="return confirm('حذف القرار رقم ' + '{{ row['decision_no'] or '—' }}' + '؟ بيروح سلة المحذوفات ويرجع منها.');">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="btn small red">حذف</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ columns|length }}" class="muted">مفيش صفوف. استورد ملف أوراكل الأول.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}السركي{% endblock %}
+{% block content %}
+<h1>السركي — مستندات التكليف</h1>
+<div class="notice">
+  مبني على بنية الملف الأصلي: مستند سركي (تاريخ + مكان) ثم قائمة الموظفين المكلفين به
+  (<code>tpl_sarky_new</code> و<code>tpl_inter_sarky</code>). التخطيط جديد وليس نسخة من تخطيط Access.
+</div>
+{% if can_edit %}
+<div class="card">
+  <h2 style="margin-top:0">مستند جديد</h2>
+  <form method="post" action="{{ url_for('roster.new_doc') }}" class="toolbar">
+    <div class="field"><label>رقم السركي</label><input type="text" name="sarky_no" value="{{ next_no }}" title="الرقم التالي تلقائيًا — تقدر تعدّله">
+      <span class="muted">تلقائي: {{ next_no }} — عدّله لو محتاج</span></div>
+    <div class="field"><label>تاريخ السركي</label>
+      <input type="text" data-date name="doc_date" placeholder="dd/mm/yyyy">
+      <div class="muted" style="font-size:12px">اكتبها ٢٢/١٢/٢٠٢٦ — البرنامج يحفظها ويطبعها بنفس الشكل.</div>
+    </div>
+    <div class="field"><label>عنوان السركي</label>
+      <input type="text" name="address" list="addr-list" required>
+      <datalist id="addr-list">{% for a in addresses %}<option value="{{ a }}">{% endfor %}</datalist>
+    </div>
+    <div class="field"><label>ملاحظات</label><input type="text" name="note"></div>
+    <button class="btn">إنشاء</button>
+  </form>
+  <form method="post" action="{{ url_for('roster.add_address') }}" class="toolbar">
+    <div class="field"><label>إضافة مكان للقائمة</label><input type="text" name="name"></div>
+    <button class="btn ghost">إضافة</button>
+  </form>
+  {% if can_modify %}
+  <h2>استيراد السركي القديم من Access</h2>
+  <p class="muted">ارفع ملف المستندات وملف التكليفات — المفتاح رقم السركي، والمكرر ما بيتضافش.</p>
+  <p class="muted">الاستيراد بقى في مكان واحد: <a href="{{ url_for('import_center.index') }}">شاشة الاستيراد</a>.</p>
+  {% endif %}
+</div>
+{% endif %}
+<div class="card">
+  <h2 style="margin-top:0">طباعة السركي — تقريرا Access: rep_new_sarky و rep_new_serch_sarky</h2>
+  <p class="muted">كل مستند في صفحته، وفي هيدره عنوان السركي وتاريخ الإرسال ورقمه.</p>
+  <form method="get" action="{{ url_for('roster.print_by_date') }}" class="toolbar">
+    <div class="field"><label>تاريخ الإرسال</label>
+      <select name="date">
+        {% for d in dates %}<option value="{{ d }}">{{ d|day|ltr }}</option>{% endfor %}
+      </select></div>
+    <button class="btn">صادر إلى المركزية — طباعة بتاريخ الإرسال</button>
+    <span class="muted">تقرير Access <code>rep_new_sarky</code> (مصدره <code>qur_new_sarky</code>):
+      السركي الجديد بالمنطقة/التاريخ — المستندات اللي اتبعتت في اليوم ده، كل واحد في صفحته.</span>
+  </form>
+  <p class="muted">طباعة «وارد من المركزية» في شاشة التقارير ← تقرير السركي.</p>
+  <p class="muted">الاتجاه (صادر/وارد) مش مسجّل على مستند السركي في ملفه.</p>
+  {% if no_date %}
+  <p class="muted">{{ no_date|day }} مستند من غير تاريخ إرسال مسجّل — بيطلعوا في «كل التواريخ» بس،
+    وبيتكتب عليهم إن التاريخ غير مسجل.</p>
+  {% endif %}
+</div>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>رقم السركي</th><th>التاريخ</th><th>عنوان السركي</th><th>العدد</th><th>تم الرد</th><th>لم يتم الرد</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
+  <tbody>
+  {% for d in docs %}
+    <tr>
+      <td class="ltr">{{ d.sarky_no or '' }}</td>
+      <td>{{ d.doc_date|day|ltr }}</td>
+      <td>{{ d.address }}</td>
+      <td>{{ d.total }}</td>
+      <td>{{ d.answered }}</td>
+      <td>{{ d.total - d.answered }}</td>
+      <td>{{ d.note or '' }}</td>
+      <td style="white-space:nowrap">
+        <a class="btn small" href="{{ url_for('roster.detail', doc_id=d.id) }}">فتح</a>
+        {% if can_modify %}
+        <form method="post" action="{{ url_for('roster.delete_doc', doc_id=d.id) }}"
+              style="display:inline"
+              onsubmit="return confirm('حذف مستند السركي رقم ' + '{{ d.sarky_no or "—" }}' + ' ومعاه ' + '{{ d.total }}' + ' تكليف؟ بيروح سلة المحذوفات ويرجع منها.');">
+          <input type="hidden" name="confirm" value="1">
+          <button class="btn small red">حذف</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7">لا توجد مستندات سركي بعد.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}التقارير{% endblock %}
+{% block content %}
+<h1>مركز التقارير</h1>
+<p class="muted">كل تقرير يُصدَّر إلى Excel (للعمل على الأرقام) أو PDF (للطباعة). يمكن تحديد فترة بتاريخ البداية والنهاية.</p>
+
+{% for key, rep in reports.items() %}
+<div class="card">
+  <h2 style="margin-top:0">{{ rep.title }} <span class="muted">({{ counts[key] }} سجل)</span></h2>
+  <form method="get" action="{{ url_for('reports.export', key=key, fmt='xlsx') }}" class="toolbar">
+    {% if rep.date_field %}
+    <div class="field"><label>من تاريخ</label><input type="text" data-date name="start"></div>
+    <div class="field"><label>إلى تاريخ</label><input type="text" data-date name="end"></div>
+    {% endif %}
+    {% if rep.category %}
+    <div class="field"><label>{{ rep.category[1] }}</label>
+      <select name="category">
+        <option value="">الكل</option>
+        {% for item in categories.get(key, []) %}
+          <option value="{{ item.v }}">{{ item.v }} ({{ item.c }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    {% if can_edit %}
+    <button class="btn" formaction="{{ url_for('reports.export', key=key, fmt='xlsx') }}">تصدير Excel</button> <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+    <button class="btn grey" formaction="{{ url_for('reports.export', key=key, fmt='pdf') }}">تصدير PDF</button>
+    <button class="btn ghost" formaction="{{ url_for('reports.print_view', key=key) }}">طباعة</button>
+    {% endif %}
+  </form>
+  <p class="muted">الأعمدة: {% for c, l in rep.columns %}{{ l }}{% if not loop.last %} — {% endif %}{% endfor %}</p>
+</div>
+{% endfor %}
+
+<div class="card">
+  <h2 style="margin-top:0">مرفقات نوع حالة في فترة</h2>
+  <p class="muted">
+    ملف مضغوط فيه فولدر باسم نوع الحالة، وجوّاه فولدر لكل موظف برقم أدائه، وفيه مرفقات معاملاته في الفترة المختارة.
+  </p>
+  <a class="btn" href="{{ url_for('deptfiles.page') }}">فتح</a>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">ملاحظة عن الاستيراد والتصدير</h2>
+  <p class="muted">
+    تصدير التقارير (Excel/PDF) شيء، واستيراد البيانات التي يُبنى عليها التقرير شيء آخر، ونقل تصميم تقرير Access شيء ثالث.
+    شاشات الاستيراد الحالية: الموظفون من Excel. أما نقل تصميم تقرير Access نفسه فلا يتم كملف، بل يُعاد بناء التقرير
+    بنفس الأعمدة والترتيب داخل البرنامج. التفاصيل في <a href="{{ url_for('help_page') }}">دليل الاستخدام</a>.
+  </p>
+</div>
+{% endblock %}

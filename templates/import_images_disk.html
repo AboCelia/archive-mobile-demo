@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}مرفقات مش موجودة على القرص{% endblock %}
+{% block content %}
+<h1>مرفقات مش موجودة على القرص</h1>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ report.rows|ar }}</div><div class="lbl">صف في جدول الصور</div></div>
+    <div class="stat"><div class="num">{{ report.found|ar }}</div><div class="lbl">ملف موجود في مجلد البرنامج</div></div>
+    <div class="stat"><div class="num">{{ report.missing|ar }}</div><div class="lbl">لسه مااتنسخش</div></div>
+    <div class="stat"><div class="num">{{ report.legacy_only|ar }}</div><div class="lbl">موجود على المسار القديم بس</div></div>
+    <div class="stat"><div class="num">{{ report.nowhere|ar }}</div><div class="lbl">مش موجود في أي مكان</div></div>
+    <div class="stat"><div class="num">{{ report.empty_folders|ar }}</div><div class="lbl">فولدر فاضي</div></div>
+  </div>
+  <p class="muted">مجلد المرفقات: <span class="ltr">{{ report.root }}</span></p>
+  {% if report.missing %}
+  <p class="muted" style="margin-bottom:0">
+    الصور اللي ملفها مش موجود على القرص بتتعرض في شاشة السجل وصفحة الموظف بعلامة
+    «مش موجودة على القرص»، وما بتتسجلش كمرفق محفوظ. لو مجلد الصور القديم
+    (زي <span class="ltr">D:\tanfizya\images</span>) مش على الجهاز، انسخه لمكانه
+    أو لأي مجلد، وبعدين استخدم «نسخ من مجلد» تحت.
+  </p>
+  {% endif %}
+  <div class="toolbar">
+    <a class="btn ghost" href="{{ url_for('imports_ui.image_disk_report') }}">إعادة الفحص</a>
+    <a class="btn ghost" href="{{ url_for('imports_ui.image_report') }}">صور مش مربوطة بسجل</a>
+    <a class="btn ghost" href="{{ url_for('imports_ui.page', entity='archive_images') }}">استيراد الصور</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">نسخ الملفات من مجلد</h2>
+  <form method="post" action="{{ url_for('imports_ui.image_disk_copy') }}" class="toolbar">
+    <input type="hidden" name="stage" value="preview">
+    <div class="field" style="flex:3">
+      <label>مجلد الصور على الجهاز (المسار الكامل)</label>
+      <input name="source_root" value="{{ source }}" placeholder="D:\tanfizya\images" dir="ltr" required>
+    </div>
+    <label class="check" style="align-self:end;margin-bottom:6px">
+      <input type="checkbox" name="delete_original" value="1" {% if delete_original %}checked{% endif %}>
+      احذف الأصل بعد النسخ
+    </label>
+    <button class="btn" style="align-self:end">فحص قبل النسخ</button>
+  </form>
+  <p class="muted" style="margin-bottom:0">
+    المطابقة بالمسار الأصلي، ولو مش موجود بالاسم لو كان وحيد في المجلد. الاسم المكرر
+    ما بيتنسخش بالتخمين. الملف ما بيتسجّلش كمحفوظ إلا بعد التحقق من النسخة (نفس الحجم
+    ونفس البصمة). «احذف الأصل بعد النسخ» مطفية افتراضيًا، والأصل ما بيتحذفش لو النسخ
+    أو التحقق فشل، وكل حذف بيتسجل في سجل النشاط.
+  </p>
+</div>
+
+{% if plan %}
+<div class="card">
+  <h2 style="margin-top:0">نتيجة الفحص</h2>
+  {% if not plan.source_ok %}
+  <p class="error">المجلد ده مش موجود على الجهاز: <span class="ltr">{{ plan.source_root }}</span></p>
+  {% endif %}
+  <div class="stats">
+    <div class="stat"><div class="num">{{ plan.rows|ar }}</div><div class="lbl">ملف ناقص</div></div>
+    <div class="stat"><div class="num">{{ plan.exact|length|ar }}</div><div class="lbl">مطابقة بالمسار</div></div>
+    <div class="stat"><div class="num">{{ plan.by_name|length|ar }}</div><div class="lbl">مطابقة بالاسم (وحيد)</div></div>
+    <div class="stat"><div class="num">{{ plan.ambiguous|length|ar }}</div><div class="lbl">اسم مكرر (مش هيتنسخ)</div></div>
+    <div class="stat"><div class="num">{{ plan.not_found|length|ar }}</div><div class="lbl">مش موجود</div></div>
+  </div>
+  {% if plan.ready %}
+  <form method="post" action="{{ url_for('imports_ui.image_disk_copy') }}" class="toolbar">
+    <input type="hidden" name="stage" value="run">
+    <input type="hidden" name="source_root" value="{{ plan.source_root }}">
+    {% if delete_original %}<input type="hidden" name="delete_original" value="1">{% endif %}
+    <button class="btn">انسخ {{ plan.ready|ar }} ملفًا{% if delete_original %} واحذف الأصل بعد النسخ{% endif %}</button>
+    <a class="btn ghost" href="{{ url_for('imports_ui.image_disk_report') }}">إلغاء</a>
+  </form>
+  <p class="muted" style="margin-bottom:0">
+    {% if delete_original %}هيتحذف {{ plan.ready|ar }} ملفًا من المجلد الأصلي بعد التأكد من النسخة.
+    {% else %}الأصل هيفضل مكانه (الخانة مطفية).{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if result %}
+<div class="card">
+  <h2 style="margin-top:0">نتيجة النسخ</h2>
+  <div class="stats">
+    <div class="stat"><div class="num">{{ result.copied|length|ar }}</div><div class="lbl">اتنسخ واتحقق منه</div></div>
+    <div class="stat"><div class="num">{{ result.deleted|length|ar }}</div><div class="lbl">اتحذف الأصل بعده</div></div>
+    <div class="stat"><div class="num">{{ result.missing|length|ar }}</div><div class="lbl">مش موجود في المجلد</div></div>
+    <div class="stat"><div class="num">{{ result.failed|length|ar }}</div><div class="lbl">فشل</div></div>
+  </div>
+  {% if result.failed %}
+  <div class="table-wrap" style="max-height:40vh">
+    <table>
+      <thead><tr><th>المسار الأصلي</th><th>السبب</th></tr></thead>
+      <tbody>
+        {% for item in result.failed %}
+        <tr><td class="ltr">{{ item.original_path }}</td><td>{{ item.reason }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if missing %}
+<div class="card">
+  <h2 style="margin-top:0">المسارات المسجَّلة والملف مش موجود ({{ report.missing|ar }})</h2>
+  <div class="table-wrap" style="max-height:55vh">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>القسم</th><th>رقم السجل</th><th>المسار الأصلي</th>
+              <th>على المسار القديم؟</th><th>مكان الحفظ في البرنامج</th></tr></thead>
+      <tbody>
+        {% for row in missing %}
+        <tr>
+          <td class="ltr">{{ row.employee_code or '—' }}</td>
+          <td>{{ row.department or '—' }}</td>
+          <td class="ltr">{{ row.record_source_id or '—' }}</td>
+          <td class="ltr">{{ row.path_original or '—' }}</td>
+          <td>{% if row.exists_original %}أيوه{% else %}لأ{% endif %}</td>
+          <td class="ltr">{{ row.rel_path or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">أول {{ missing|length|ar }} صف.</p>
+</div>
+{% endif %}
+
+{% if report.empty_examples %}
+<div class="card">
+  <h2 style="margin-top:0">أمثلة فولدرات فاضية</h2>
+  <ul class="muted">
+    {% for folder in report.empty_examples %}<li class="ltr">{{ folder }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

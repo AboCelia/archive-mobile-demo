@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}آخر الحركات{% endblock %}
+{% block content %}
+<h1>آخر الحركات على النظام <span class="muted">({{ shown }} من {{ total }})</span></h1>
+
+<div class="notice">
+  كل إضافة أو تعديل أو حذف أو استرجاع بيتسجل هنا: الوقت، المستخدم، العملية، الجدول، والتفاصيل.
+  الأحدث أولًا، وبحد أقصى 500 حركة في الصفحة.
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:1"><label>بحث (مستخدم / جدول / تفاصيل / وقت)</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="مثال: admin أو decisions"></div>
+    <div class="field"><label>العملية</label>
+      <select name="action">
+        <option value="">الكل</option>
+        {% for item in actions %}<option value="{{ item }}" {{ 'selected' if action == item }}>{{ item }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>الجدول</label>
+      <select name="entity">
+        <option value="">الكل</option>
+        {% for item in entities %}<option value="{{ item }}" {{ 'selected' if entity == item }}>{{ item }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn">بحث</button>
+    <a class="btn ghost" href="{{ url_for('activity') }}">بحث جديد</a>
+  </form>
+</div>
+
+<div class="card">
+  {% if rows %}
+  <div class="table-wrap" style="max-height:70vh">
+    <table>
+      <thead><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>الجدول</th><th>تفاصيل</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr><td class="ltr">{{ r.ts }}</td><td>{{ r.username }}</td><td>{{ r.action }}</td>
+            <td>{{ r.entity }}</td><td>{{ r.details }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش حركات مطابقة.</p>
+  {% endif %}
+</div>
+{% endblock %}

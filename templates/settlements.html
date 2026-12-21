@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}التسويات والإجازات{% endblock %}
+{% block content %}
+<h1>التسويات والإجازات — بداية الخبرة بعد التعديل</h1>
+
+<div class="card">
+  <p style="margin-top:0">
+    المصدر واحد: <a href="{{ url_for('crud.list_view', entity_name='decisions') }}">القرارات</a>.
+    سجّل قرارًا نوعه «تسوية خبرة» بتاريخ التسوية، أو قرار إجازة خاصة بمدتها، والبرنامج
+    يحسب بداية الخبرة بعد التعديل من القرارات دي نفسها. مفيش نموذج منفصل ومفيش جدول تاني،
+    والشاشة دي بتقرا وتحسب وما بتكتبش أي حاجة.
+  </p>
+  <p class="muted">
+    الترقيات بتتحسب من بداية الخبرة بعد التعديل. اللي ما ينفعش يتحسب بيتوقف ويظهر
+    بسبب مكتوب في عمود «السبب»، وما بيدخلش الحساب.
+  </p>
+  <div class="toolbar">
+    <a class="btn gold" href="{{ url_for('entry.entry', kind='decision') }}">تسجيل قرار (تسوية أو إجازة)</a>
+    <a class="btn ghost" href="{{ url_for('promotions.index') }}">حساب الترقيات</a>
+    <a class="btn ghost" href="{{ url_for('settlements.export_xlsx') }}{{ '?q=%s&state=%s' % (q, state) if q or state else '' }}">تصدير Excel</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ summary.settlements|ar }}</div><div class="lbl">قرارات تسوية</div></div>
+    <div class="stat"><div class="num">{{ summary.leaves|ar }}</div><div class="lbl">إجازات (منها {{ summary.half }} نصف مدة)</div></div>
+    <div class="stat"><div class="num">{{ summary.applied|ar }}</div><div class="lbl">اتحسبت</div></div>
+    <div class="stat"><div class="num">{{ summary.held|ar }}</div><div class="lbl">معلّقة (السبب في الجدول)</div></div>
+  </div>
+  <form method="get" class="toolbar">
+    <div class="field">
+      <label>بحث</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="رقم الأداء أو الاسم أو نوع القرار">
+    </div>
+    <div class="field">
+      <label>الحالة</label>
+      <select name="state">
+        <option value="">الكل</option>
+        <option value="applied" {{ 'selected' if state == 'applied' }}>المحسوب فقط</option>
+        <option value="held" {{ 'selected' if state == 'held' }}>المعلّق فقط</option>
+      </select>
+    </div>
+    <button class="btn">اعرض</button>
+    <a class="btn ghost" href="{{ url_for('settlements.index') }}">بحث جديد</a>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">القرارات اللي بتعدّل بداية الخبرة ({{ rows|length }})</h2>
+  {% if rows %}
+  <div class="table-wrap" style="max-height:60vh">
+    <table>
+      <thead>
+        <tr><th>رقم الأداء</th><th>الاسم</th><th>نوع القرار</th><th>النوع</th><th>التاريخ</th>
+            <th>المدة (سنة/شهر/يوم)</th><th>بداية الخبرة قبل</th><th>بعد التعديل</th>
+            <th>فرق الخبرة (يوم)</th><th>التقريب (يوم)</th><th>الحد الأقصى</th>
+            <th>الحالة</th><th>السبب</th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        {% set work = row.work or {} %}
+        <tr>
+          <td>{{ row.code }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.type }}{% if row.decision_no %} <span class="muted">({{ row.decision_no }})</span>{% endif %}</td>
+          <td>{{ 'تسوية' if row.kind == 'settlement' else ('إجازة نصف مدة' if row.leave_kind == 'half' else 'إجازة كاملة المدة') }}</td>
+          <td class="ltr">{{ row.date or '—' }}</td>
+          <td>
+            {% if row.amount %}{{ row.amount.years }}/{{ row.amount.months }}/{{ row.amount.days }}
+              <div class="muted">{{ row.amount_source }}</div>
+            {% else %}—{% endif %}
+          </td>
+          <td class="ltr">{{ row.start or '—' }}</td>
+          <td class="ltr">{{ row.adjusted or '—' }}</td>
+          <td>{{ work.days if work.days is not none else '—' }}</td>
+          <td>{{ work.rounded if work.rounded is not none else '—' }}</td>
+          <td>{{ 'نعم' if work.capped else 'لا' }}</td>
+          <td>{% if row.held %}<span class="badge no">معلّق</span>{% else %}<span class="badge ok">محسوب</span>{% endif %}</td>
+          <td class="muted">{{ row.held }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش قرارات تسوية ولا إجازات خاصة مسجلة لحد الآن. سجّلها من شاشة القرارات.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">حساب نسب الإجازة (نفس نموذج frmaCalculate)</h2>
+  <p class="muted" style="margin-top:0">
+    نفس حسابات النموذج الأصلي: نوع الحالة برقم (1 تنسيب، 2 إجازة، 3 معاش، 4 نصف وقت)،
+    والنسب 30% و45% والعارضة بحد أقصى 7 أيام. الحساب بيُعرض فقط وما بيكتبش أي صف،
+    والسن والخبرة بيتحسبوا على التاريخ المرجعي (الخبرة من بداية الخبرة بعد التعديل).
+  </p>
+  <form method="get" class="toolbar">
+    <div class="field"><label>رقم الأداء</label>
+      <input type="text" name="code" value="{{ calc.code }}" placeholder="مثال: 801269"></div>
+    <div class="field"><label>التاريخ المرجعي</label>
+      <input type="text" data-date name="ref" value="{{ calc.ref|day }}"></div>
+    <div class="field"><label>من تاريخ</label>
+      <input type="text" data-date name="start" value="{{ calc.start|day }}"></div>
+    <div class="field"><label>إلى تاريخ</label>
+      <input type="text" data-date name="end" value="{{ calc.end|day }}"></div>
+    <div class="field"><label>نوع الحالة</label>
+      <select name="action">
+        <option value="">اختر</option>
+        {% for key, label in actions %}
+          <option value="{{ key }}" {{ 'selected' if key == calc.action }}>{{ key }} — {{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn">احسب</button>
+  </form>
+  {% if calc.message %}<div class="flash error">{{ calc.message }}</div>{% endif %}
+  {% if calc.employee %}
+    {% if calc.employee.missing %}
+      <p class="badge no">لا يوجد موظف بالرقم {{ calc.employee.code }}</p>
+    {% else %}
+      <div class="kv">
+        <div><span>الموظف:</span> {{ calc.employee.name }} — {{ calc.employee.code }}
+          <span class="muted">{{ calc.employee.department or '' }} {{ calc.employee.region or '' }}</span></div>
+        <div><span>السن في {{ calc.ref }}:</span>
+          {% if calc.age %}{{ calc.age }}{% else %}<span class="badge no">تاريخ الميلاد غير مسجل</span>{% endif %}</div>
+        <div><span>الخبرة:</span>
+          {% if calc.service %}{{ calc.service }}{% else %}<span class="muted">تاريخ بداية الخبرة غير مسجل</span>{% endif %}</div>
+        <div><span>تاريخ المعاش:</span>
+          {% if calc.retire and calc.retire.date %}{{ calc.retire.date|day }} (السن {{ calc.retire.age }}) — المتبقي: {{ calc.retire.summary }}
+          {% else %}غير متوفر{% endif %}</div>
+      </div>
+    {% endif %}
+  {% endif %}
+  {% if calc.result %}
+    <p class="muted">نوع الحالة: {{ calc.result.action }} — عدد الأيام بين التاريخين: {{ calc.result.days }}</p>
+    <div class="stats">
+      <div class="stat"><div class="num">{{ calc.result.text30|ar }}</div><div class="lbl">نسبة 30%</div></div>
+      <div class="stat"><div class="num">{{ calc.result.text45|ar }}</div><div class="lbl">نسبة 45%</div></div>
+      <div class="stat"><div class="num">{{ calc.result.text3arda|ar }}</div><div class="lbl">العارضة (بحد أقصى 7)</div></div>
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">المعادلات المستخدمة</h2>
+  <p>من ملف «تسويات واجازات.xls» اللي بعته:</p>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th>التسوية</th><td class="ltr">بداية الخبرة = تاريخ دخول الشركة + سنتين</td></tr>
+        <tr><th></th><td class="ltr">فرق الخبرة = DATEDIF(بداية الخبرة, تاريخ التسوية, "d") / 2 + 2 (لو الخبرة = «خبرة»)، وإلا صفر</td></tr>
+        <tr><th></th><td class="ltr">تقريب = ROUNDUP(فرق الخبرة, 0)</td></tr>
+        <tr><th></th><td class="ltr">بعد التعديل = IF(تقريب &gt;= 1825, تاريخ التسوية − 1825 يوم, تاريخ التسوية − تقريب)</td></tr>
+        <tr><th>الإجازة</th><td class="ltr">بعد التعديل = DATE(YEAR(بداية الخبرة)+سنة, MONTH(بداية الخبرة)+شهر, DAY(بداية الخبرة)+يوم)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">
+    الترتيب: القرارات بتتطبق بالتاريخ. الإجازة بتمدّ بداية الخبرة بمقدارها، والتسوية بتحسب من
+    بداية الخبرة السارية وقتها (بعد الإجازات اللي قبلها) وبترجع تحددها من تاريخ التسوية.
+    لو القرار تسوية من غير «الخبرة محسوبة؟» أو من غير تاريخ تسوية، بيتوقف ويظهر سببه.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">أنواع الإجازات اللي بتعدّل الخبرة</h2>
+  <p><strong>المدة كاملة:</strong>
+    {% for name in full_types %}<span class="badge special">{{ name }}</span> {% endfor %}</p>
+  <p><strong>نص المدة:</strong>
+    {% for name in half_types %}<span class="badge special">{{ name }}</span> {% endfor %}</p>
+  <p class="muted">القوائم للقراءة فقط من شاشة القرارات:
+    {% for name in full_types %}<a href="{{ url_for('crud.list_view', entity_name='decisions', f_decision_type=name) }}">{{ name }}</a> · {% endfor %}
+    {% for name in half_types %}<a href="{{ url_for('crud.list_view', entity_name='decisions', f_decision_type=name) }}">{{ name }}</a>{% endfor %}
+  </p>
+  <p class="muted">بتتغير من <a href="{{ url_for('settings') }}">إعدادات النظام</a>. باقي أنواع الإجازات في قراراته مش محسوبة
+    (مثال: إجازة وضع، مرضية، اعتيادية) لحد ما تضيفها للقائمة. أنواع تبدأ بـ«إنهاء» أو «إلغاء» أو «قطع»
+    بتتكلم عن إجازة قائمة، فمش بتتحسب إجازة جديدة.</p>
+  {% if other_leaves %}
+  <h3 style="margin-bottom:6px">أنواع إجازات موجودة في قراراته وليست في القائمة (بالعدد)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>النوع</th><th>عدد القرارات</th></tr></thead>
+      <tbody>
+      {% for item in other_leaves %}
+        <tr><td>{{ item.name }}</td><td>{{ item.count }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

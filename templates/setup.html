@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}أول تشغيل{% endblock %}
+{% block content %}
+<div class="login-wrap card">
+  <h1 style="text-align:center">إنشاء حساب المدير</h1>
+  <p class="muted" style="text-align:center">
+    هذه أول مرة يفتح فيها البرنامج. اختر كلمة سر خاصة بك — لا توجد كلمة سر افتراضية.
+  </p>
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  <form method="post">
+    <div style="margin-bottom:12px">
+      <label>اسم المستخدم</label>
+      <input type="text" name="username" value="admin" required>
+    </div>
+    <div style="margin-bottom:12px">
+      <label>كلمة السر (8 حروف أو أرقام على الأقل)</label>
+      <input type="password" name="password" required minlength="8" autofocus>
+    </div>
+    <div style="margin-bottom:16px">
+      <label>تأكيد كلمة السر</label>
+      <input type="password" name="confirm" required minlength="8">
+    </div>
+    <button class="btn" style="width:100%">إنشاء الحساب</button>
+  </form>
+</div>
+{% endblock %}

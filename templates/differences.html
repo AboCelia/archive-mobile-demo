@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="compact">
+<h1>تقرير الفروق</h1>
+<details class="compact-more"><summary>تفاصيل الأعمدة ومصدر الأرقام</summary>
+<div class="notice">
+  <strong>تخطيط جديد وليس نسخة من تخطيط Access.</strong>
+  الأعمدة هي أعمدة جدول <code>differences_report</code> في الملف الأصلي (٢٩ عمودًا).
+  {% if computed %}
+  <br>الصفوف هنا <b>محسوبة من بياناتك</b>: قيم الشهر من «الكشف التجميعي» المستورد
+  ({{ import_info.work_month }} — {{ import_info.file_name }})، وفرق الدقائق من «البيان اليومي»
+  ({{ batch_info.title }}{% if batch_info.period %} — {{ batch_info.period }}{% endif %})،
+  والجزاءات (جزاء_غياب، جزاء_انصراف، جزاء_تأخير، اجمالى_الجزاء) محسوبة بقواعد المراجعة
+  ومطابَقة على ملفك المرجعي.
+  <br>«فرق_الدقائق» = إجمالي دقائق البيان اليومي − عمود «تصاريح» في التجميعي، و«الساعات» = فرق
+  الدقائق ÷ ٦٠. «الفئات» = مجموع فئات المأموريات (١+٢+٣).
+  <br>اللي لسه مش محسوب بيظهر مكتوب عليه «مش محسوب»: القيم الخام لـ«بدل_الوجبات» و«المشروبات»
+  بتتعرض زي ما هي في الكشف التجميعي من غير قاعدة حساب من عندنا (ملفك المرجعي بيطلع أرقام مختلفة،
+  فمش بنخمّن)، و«مرضي_غير_معتمد» و«عدد/ساعات الانصراف والتأخير» بتُقرأ من التجميعي كما هي.
+  {% else %}
+  <br>مفيش كشف تجميعي مستورد أو مفيش بيان يومي، فالمعروض صفوف مستوردة من Excel
+  ({{ imported_count }} صفًا) — استورد «الكشف التجميعي» وبيانًا يوميًا عشان الأرقام تتحسب هنا.
+  {% endif %}
+</div>
+</details>
+{% if can_edit %}<form method="post" action="{{ url_for('sarky.differences_import') }}" enctype="multipart/form-data" class="filters">
+  <label>ملف Excel بأعمدة differences_report <input type="file" name="file" accept=".xlsx"></label>
+  <span class="btn-row">
+    <button class="btn small" type="submit">استيراد</button>
+    <a class="btn small" href="{{ url_for('sarky.differences_export', fmt='xlsx') }}">Excel</a>
+    <a class="btn small" href="{{ url_for('sarky.differences_export', fmt='pdf') }}">PDF</a>
+  </span>
+</form>{% endif %}
+<p class="muted">عدد السجلات: {{ rows|length }}</p>
+<div class="table-wrap">
+<table>
+  <thead><tr>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% for key, label in columns %}<td>{% if row[key] is none %}<span class="badge">مش محسوب</span>{% else %}{{ row[key] }}{% endif %}</td>{% endfor %}</tr>
+  {% else %}
+    <tr><td colspan="{{ columns|length }}">لا توجد صفوف. استورد كشفًا تجميعيًا وبيانًا يوميًا، أو استورد ملف الفروق.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+{% endblock %}

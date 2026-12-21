@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — طباعة{% endblock %}
+{% block print_css %}{% if headers|length > 7 %}@page{size:A4 landscape; margin:8mm}{% endif %}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 style="margin:0">{{ title }}</h1>
+  {% for line in subtitle %}<div class="muted">{{ line }}</div>{% endfor %}
+</div>
+<div class="toolbar" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  {% for item in exports %}<a class="btn ghost small" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+  {% if back_url %}<a class="btn ghost small" href="{{ back_url }}">رجوع للشاشة</a>{% endif %}
+</div>
+<div class="table-wrap">
+<table class="print-table{% if headers|length > 14 %} wide{% endif %}"{% if headers|length > 14 %} style="font-size:6.5pt"{% endif %}>
+  <thead><tr>{% for header in headers %}<th{% if headers|length > 14 %} style="font-size:7pt;padding:2pt"{% endif %}>{{ header }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% if groups %}
+    {% for group in groups %}
+    <tr class="group-row"><td colspan="{{ headers|length }}">{{ group.title }}</td></tr>
+      {% for row in group.rows %}
+      <tr>{% for cell in row %}{% if cell is mapping %}<td class="{{ cell.cls }}"{% if headers|length > 14 %} style="padding:1.5pt 2pt;line-height:1.25;overflow-wrap:break-word;word-break:break-word"{% endif %}>{{ cell.text }}</td>{% else %}<td{% if loop.index in ltr_columns %} class="ltr"{% endif %}>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+      {% endfor %}
+    {% endfor %}
+  {% else %}
+  {% for row in rows %}
+    <tr>{% for cell in row %}{% if cell is mapping %}<td class="{{ cell.cls }}"{% if headers|length > 14 %} style="padding:1.5pt 2pt;line-height:1.25;overflow-wrap:break-word;word-break:break-word"{% endif %}>{{ cell.text }}</td>{% else %}<td{% if loop.index in ltr_columns %} class="ltr"{% endif %}>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+  {% endfor %}
+  {% endif %}
+  </tbody>
+  {% if summary_row %}
+  <tfoot><tr>{% for cell in summary_row %}<td{% if loop.index in ltr_columns %} class="ltr"{% endif %}><strong>{{ cell }}</strong></td>{% endfor %}</tr></tfoot>
+  {% endif %}
+</table>
+</div>
+{% if not rows %}<p class="muted noprint">{{ empty_text or 'مفيش صفوف.' }}</p>{% endif %}
+{% endblock %}

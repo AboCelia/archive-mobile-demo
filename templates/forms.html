@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}النماذج الإدارية
+<script>
+(function () {
+  var form = document.getElementById('forms-upload');
+  if (!form) { return; }
+  var status = document.createElement('div');
+  status.className = 'muted';
+  form.parentNode.insertBefore(status, form.nextSibling);
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    status.textContent = 'بيرفع…';
+    fetch(form.action, {method: 'POST', body: new FormData(form),
+                        headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        status.textContent = payload.message || '';
+        if (!payload.ok) { return; }
+        form.reset();
+        // القايمة تتحدّث في مكانها من غير ما نسيب الشاشة
+        return fetch(window.location.href).then(function (r) { return r.text(); })
+          .then(function (html) {
+            var parsed = new DOMParser().parseFromString(html, 'text/html');
+            var fresh = parsed.querySelector('#forms-table');
+            var current = document.querySelector('#forms-table');
+            if (fresh && current) { current.innerHTML = fresh.innerHTML; }
+          });
+      })
+      .catch(function () { status.textContent = 'حصلت مشكلة في الرفع'; });
+  });
+})();
+</script>
+{% endblock %}
+{% block content %}
+<h1>النماذج الإدارية <span class="muted">({{ total }} نموذج)</span></h1>
+
+<div class="notice">
+  الملفات بتتخزن في مجلد المرفقات: <span class="path">{{ folder }}</span>.
+  المقبول: {{ extensions|join(', ') }} — وبحد أقصى {{ max_mb }} ميجا للملف.
+  <br>الصور وPDF بتتعرض جوه الشاشة. Word وExcel مفيش متصفح بيعرضهم، فبيظهروا بشارة النوع
+  وزرار «فتح» بيسلّم الملف لبرنامج الجهاز — مفيش تحويل ولا معاينة مزيفة.
+  <br>لو رفعت ملف بنفس الاسم تاني، بيتضاف كنموذج جديد — مفيش ملف بيستبدل ملف.
+  <br>لكل نموذج تاريخ. القائمة بترتب الأحدث تاريخًا أولًا، والنماذج اللي من غير تاريخ بتظهر
+  في الآخر بكلمة «بدون تاريخ» — مفيش تاريخ بيتخترع لها.
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">رفع نموذج</h2>
+  <form method="post" action="{{ url_for('forms_library.upload') }}" enctype="multipart/form-data"
+        class="toolbar" id="forms-upload">
+    <div class="field" style="flex:2"><label>ملفات النماذج (يمكن اختيار أكثر من ملف)</label>
+      <input type="file" name="files" multiple required
+             accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx"></div>
+    <div class="field"><label>تاريخ النموذج (اختياري)</label>
+      <input type="text" data-date name="form_date"></div>
+    <div class="field"><label>تصنيف (اختياري)</label>
+      <input type="text" name="category" placeholder="مثال: إجازات"></div>
+    <div class="field" style="flex:1"><label>ملاحظة (اختياري)</label>
+      <input type="text" name="note"></div>
+    <button class="btn gold">رفع</button>
+  </form>
+  <p class="muted" style="margin-bottom:0">التاريخ بيتكتب ٢٢/١٢/٢٠٢٦ (أو 22/12/2026) — ولو سبته فاضي النموذج يتحفظ «بدون تاريخ».</p>
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:1"><label>بحث (الاسم أو التصنيف أو التاريخ)</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="اسم النموذج أو ٢٠٢٦/٠٥..."></div>
+    <div class="field"><label>النوع</label>
+      <select name="kind">
+        <option value="">الكل ({{ total }})</option>
+        {% for key, value in kinds.items() %}
+          <option value="{{ key }}" {{ 'selected' if kind == key }}>{{ value[0] }} ({{ counts[key] }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>من تاريخ</label>
+      <input type="text" data-date name="start" value="{{ start|day }}"></div>
+    <div class="field"><label>إلى تاريخ</label>
+      <input type="text" data-date name="end" value="{{ end|day }}"></div>
+    <div class="field"><label>بدون تاريخ</label>
+      <select name="undated">
+        <option value="">الكل</option>
+        <option value="1" {{ 'selected' if undated == '1' }}>بدون تاريخ فقط ({{ undated_count|day }})</option>
+      </select>
+    </div>
+    <div class="field"><label>الترتيب</label>
+      <select name="order">
+        {% for key, value in orders.items() %}
+          <option value="{{ key }}" {{ 'selected' if order_key == key }}>{{ value[1] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn">بحث</button>
+    <a class="btn ghost" href="{{ url_for('forms_library.index') }}">بحث جديد</a>
+  </form>
+  <p class="muted" style="margin-bottom:0">
+    الترتيب الحالي: <strong>{{ orders[order_key][1] }}</strong> — عدد النماذج المعروضة: {{ items|length }}.
+  </p>
+</div>
+
+<div class="card">
+  {% if items %}
+  <div class="table-wrap" id="forms-table">
+    <table>
+      <thead>
+        <tr><th>التاريخ</th><th>النموذج</th><th>التصنيف</th><th>النوع</th><th>الحجم</th>
+            <th>أُضيف</th><th>إجراءات</th></tr>
+      </thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td class="ltr">
+            {% if item.form_date %}{{ item.form_date|day }}
+            {% else %}<span class="badge no">بدون تاريخ</span>{% endif %}
+          </td>
+          <td style="min-width:260px">
+            <strong>{{ item.title }}</strong>
+            <div class="muted" style="font-size:12px">{{ item.filename }}</div>
+            {% if item.note %}<div class="muted">{{ item.note }}</div>{% endif %}
+            <div style="margin-top:6px">
+            {% if item.kind == 'image' %}
+              <a href="{{ url_for('forms_library.file_inline', form_id=item.id) }}" target="_blank">
+                <img src="{{ url_for('forms_library.file_inline', form_id=item.id) }}"
+                     alt="{{ item.title }}" style="max-width:180px; max-height:120px;
+                     border:1px solid var(--line); border-radius:6px; background:#fff">
+              </a>
+            {% elif item.kind == 'pdf' %}
+              <iframe src="{{ url_for('forms_library.file_inline', form_id=item.id) }}"
+                      style="width:220px; height:140px; border:1px solid var(--line);
+                      border-radius:6px; background:#fff"></iframe>
+            {% else %}
+              <span class="muted" style="font-size:12px">مفيش معاينة جوه المتصفح — افتحه ببرنامج {{ item.kind_label }}</span>
+            {% endif %}
+            </div>
+          </td>
+          <td>{{ item.category or '—' }}</td>
+          <td><span class="badge">{{ item.kind_label }}</span></td>
+          <td>{{ item.size_text }}</td>
+          <td class="muted ltr">{{ item.uploaded_at|day }}</td>
+          <td>
+            <div class="toolbar" style="margin:0">
+              {% if item.previewable %}
+                <a class="btn ghost" href="{{ url_for('forms_library.file_inline', form_id=item.id) }}" target="_blank">فتح</a>
+              {% else %}
+                <a class="btn ghost" href="{{ url_for('forms_library.download', form_id=item.id) }}">فتح ببرنامج {{ item.kind_label }}</a>
+              {% endif %}
+              <a class="btn ghost" href="{{ url_for('forms_library.download', form_id=item.id) }}">تنزيل</a>
+              {% if can_edit %}
+              <form method="post" action="{{ url_for('forms_library.delete', form_id=item.id) }}"
+                    style="display:inline" onsubmit="return confirm('تأكيد حذف النموذج «{{ item.title }}»؟');">
+                <button class="btn small red">حذف</button>
+              </form>
+              {% endif %}
+            </div>
+            {% if can_edit %}
+            <details style="margin-top:6px">
+              <summary class="muted">تعديل الاسم/التاريخ/التصنيف</summary>
+              <form method="post" action="{{ url_for('forms_library.edit', form_id=item.id) }}" class="toolbar" style="margin-top:8px">
+                <input type="hidden" name="q" value="{{ q }}">
+                <div class="field" style="flex:1"><label>الاسم</label>
+                  <input type="text" name="title" value="{{ item.title }}"></div>
+                <div class="field"><label>التاريخ</label>
+                  <input type="text" data-date name="form_date" value="{{ item.form_date|day }}"></div>
+                <div class="field"><label>التصنيف</label>
+                  <input type="text" name="category" value="{{ item.category or '' }}"></div>
+                <div class="field" style="flex:1"><label>ملاحظة</label>
+                  <input type="text" name="note" value="{{ item.note or '' }}"></div>
+                <button class="btn">حفظ</button>
+              </form>
+            </details>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش نماذج مطابقة. ارفع أول نموذج من الفورم فوق، أو غيّر البحث.</p>
+  {% endif %}
+</div>
+{% endblock %}

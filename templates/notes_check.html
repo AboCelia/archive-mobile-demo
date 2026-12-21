@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}مطابقة الملاحظات{% endblock %}
+{% block content %}
+<h1>مطابقة الملاحظات مع السجلات</h1>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ data.summary.record_values|ar }}</div><div class="lbl">قيمة ملاحظة في السجلات</div></div>
+  <div class="stat"><div class="num">{{ data.summary.listed|ar }}</div><div class="lbl">في قائمة الملاحظات</div></div>
+  <div class="stat"><div class="num">{{ data.summary.missing|ar }}</div><div class="lbl">ناقصة من القائمة</div></div>
+  <div class="stat"><div class="num">{{ data.summary.unused|ar }}</div><div class="lbl">في القائمة ومش في السجلات</div></div>
+</div>
+
+<div class="notice">
+  القيم بتتحسب من أعمدة الملاحظات في السجلات (المعاملات، القرارات، البيان اليومي، السركي، الحافز).
+  الإضافة باختيارك — مفيش إضافة تلقائية لكل قيمة، ومفيش حذف ولا دمج، والتشابه في الرسم بيتعرض للمراجعة بس.
+</div>
+
+<form method="post" action="{{ url_for('notes_check.add') }}">
+<div class="card">
+  <h2 style="margin-top:0">قيم في السجلات ({{ data.summary.record_values }})</h2>
+  {% if can_edit %}<button class="btn gold">أضف المختار للقائمة</button>{% endif %}
+  <div class="table-wrap" style="max-height:55vh; margin-top:10px">
+    <table>
+      <thead><tr><th></th><th>قيمة الملاحظة</th><th>عدد السجلات</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for row in data['values'] %}
+        <tr>
+          <td>{% if can_edit and not row.in_list %}<input type="checkbox" name="value" value="{{ row.value }}">{% endif %}</td>
+          <td>{{ row.value }}</td>
+          <td>{{ row.count }}</td>
+          <td>{% if row.in_list %}<span class="badge ok">في القائمة</span>
+              {% elif row.variant_of_list %}<span class="badge special">ناقصة — فيه اسم قريب في القائمة</span>
+              {% else %}<span class="badge no">ناقصة</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">مفيش ملاحظات مسجَّلة في السجلات.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</form>
+
+{% if data.unused %}
+<div class="card">
+  <h2 style="margin-top:0">في القائمة ومش في السجلات ({{ data.unused|length }})</h2>
+  <p class="muted">مش هتتحذف — دي قوالب/ملاحظات جاهزة مش مستخدمة في أي سجل لحد الآن.</p>
+  <p>{{ data.unused|join(' · ') }}</p>
+</div>
+{% endif %}
+
+{% if data.variants %}
+<div class="card">
+  <h2 style="margin-top:0">أسماء متشابهة ({{ data.variants|length }}) — للمراجعة بس</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المجموعة</th><th>الأسماء</th></tr></thead>
+      <tbody>
+      {% for group in data.variants %}
+        <tr><td>{{ group.key }}</td>
+          <td>{% for item in group['items'] %}{{ item.name }} <span class="muted">({{ item.source }}{% if item.count is defined %} — {{ item.count }}{% endif %})</span>{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}نتيجة استيراد الموظفين{% endblock %}
+{% block content %}
+<h1>نتيجة استيراد بيانات الموظفين</h1>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ counts.inserted|ar }}</div><div class="lbl">موظف جديد اتضاف</div></div>
+  <div class="stat"><div class="num">{{ counts.updated|ar }}</div><div class="lbl">موظف موجود اتحدث</div></div>
+  <div class="stat"><div class="num">{{ skipped|length|ar }}</div><div class="lbl">صف متخطى</div></div>
+  <div class="stat"><div class="num">{{ not_in_file|ar }}</div><div class="lbl">في البرنامج ومش في الملف (ما اتحذفوش)</div></div>
+</div>
+
+<div class="card">
+  <p class="muted" style="margin-top:0">
+    المطابقة على <b>رقم الأداء</b> (بعد تطبيعه: المسافات و«.0» من إكسل ما بتفرقش).
+    الموجود بيتحدث والجديد بيتضاف، وما بيحذفش أي موظف.
+    التحديث بيمس <b>الحقول اللي في الملف بس</b>؛ أي عمود مش في الملف سايبه زي ما هو،
+    والخلية الفاضية في الملف ما بتمسحش قيمة موجودة
+    {% if counts.blanks_kept %}(اتخطى {{ counts.blanks_kept|ar }} خلية فاضية){% endif %}.
+    الصفوف المتخطاة لم تُكتب، وسبب كل صف مكتوب تحت.
+  </p>
+  {% if skipped %}
+  <div class="table-wrap" style="max-height:50vh">
+    <table>
+      <thead><tr><th>صف الملف</th><th>رقم الأداء</th><th>الاسم</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for item in skipped %}
+        <tr><td>{{ item.row }}</td><td class="ltr">{{ item.code or '—' }}</td>
+            <td>{{ item.name or '—' }}</td><td>{{ item.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش صفوف متخطاة.</p>
+  {% endif %}
+  <div class="toolbar">
+    <a class="btn" href="{{ url_for('employees.list_view') }}">قائمة الموظفين</a>
+    <a class="btn ghost" href="{{ url_for('employees.import_view') if false else url_for('employees.list_view') }}">رجوع</a>
+  </div>
+</div>
+{% endblock %}

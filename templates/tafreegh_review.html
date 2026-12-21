@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}مراجعة مواقف التفريغي{% endblock %}
+{% block content %}
+<h1>مراجعة مواقف التفريغي</h1>
+
+<div class="notice">
+  <strong>أيام بعد التاريخ المحدد:</strong> بتتساب فاضية وما بتتعدّش غير معروفة — نفس معادلة
+  الشيت اللي بتقارن اليوم بـ TODAY(). الافتراضي إن التاريخ = النهارده ({{ today }}).
+  <br>
+  <strong>غير معروف</strong> = كود فيه «؟». الخلية الفاضية و«#N/A» مش أكواد ومش غير معروفة،
+  واليوم الناقص ما بيتعدّش غير معروف. المنطقة من ملف الموظفين، ولو الموظف مش موجود بنستخدم
+  عمود المنطقة في الكشف وبنقول إنه مش في ملف الموظفين. التصحيح بيتحفظ على يوم الموظف نفسه.
+</div>
+
+{% if minutes_rule %}
+<p class="muted">قاعدة الـ240 (نفس قاعدة البيان اليومي والمقارنة): {{ minutes_rule }} دقيقة.
+  الأرقام شهرية لمجموع أيام الشهر.</p>
+{% endif %}
+<div class="stats">
+  <div class="stat"><div class="num">{{ employees_count|ar }}</div><div class="lbl">موظف بكود غير معروف</div></div>
+  <div class="stat"><div class="num">{{ days_count|ar }}</div><div class="lbl">يوم متأثر</div></div>
+  <div class="stat"><div class="num">{{ stored|ar }}</div><div class="lbl">أكواد مخزّنة في الشهر</div></div>
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>الشهر</label><input type="month" name="month" value="{{ month }}"></div>
+    <div class="field"><label>من تاريخ</label><input type="text" data-date name="from" value="{{ date_from|day }}"></div>
+    <div class="field"><label>إلى تاريخ (الأيام بعده مش محسوبة)</label>
+      <input type="text" data-date name="to" value="{{ date_to|day }}"></div>
+    <button class="btn">اعرض</button>
+    <a class="btn ghost" href="{{ url_for('tafreegh_review.index', month=month) }}">بحث جديد</a>
+  </form>
+  {% if can_modify %}
+  <p class="muted">الاستيراد بقى في مكان واحد: <a href="{{ url_for('import_center.index') }}">شاشة الاستيراد</a>.</p>
+  {% endif %}
+  <div class="toolbar" style="margin-top:8px">
+    <a class="btn ghost" href="{{ url_for('tafreegh_review.compare', month=month) }}">فرق كشفين تفريغي (قديم/جديد)</a>
+    <span class="muted">ترفع الكشفين على الشاشة وتشوف الفرق — من غير استيراد.</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="toolbar" style="justify-content:space-between">
+    <h2 style="margin:0">الأيام اللي فيها «؟» — صف لكل موظف في يومه ({{ day_rows|length }} يوم · {{ employees_count }} موظف)</h2>
+    <div class="toolbar" style="margin:0">
+      <a class="btn small" href="{{ url_for('tafreegh_review.export_unknown', fmt='xlsx', month=month, **{'from': date_from, 'to': date_to}) }}">تصدير Excel</a>
+      <a class="btn small" href="{{ url_for('tafreegh_review.export_unknown', fmt='pdf', month=month, **{'from': date_from, 'to': date_to}) }}">تصدير PDF</a>
+    </div>
+  </div>
+  {% if day_rows %}
+  <div class="table-wrap" style="max-height:50vh">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>الإدارة</th>
+                 <th>اليوم</th><th>المتغير</th><th>التصحيح</th></tr></thead>
+      <tbody>
+      {% for day in day_rows %}
+        <tr>
+          <td class="ltr">{{ day.employee_code }}</td>
+          <td>{{ day.employee_name }}</td>
+          <td>{{ day.region or '—' }}</td>
+          <td>{{ day.admin or '—' }}</td>
+          <td class="ltr">{{ day.work_date|day }}</td>
+          <td class="ltr"><span class="badge no">{{ day.code }}</span></td>
+          <td>
+            {% if can_modify %}
+            <form method="post" action="{{ url_for('tafreegh_review.fix') }}" class="toolbar" style="margin:0">
+              <input type="hidden" name="row_id" value="{{ day.id }}">
+              <input type="hidden" name="month" value="{{ month }}">
+              <input type="text" name="code" value="{{ day.code }}" size="6" class="ltr">
+              <button class="btn small">صحّح</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش أيام فيها «؟» في الشهر/المدى ده.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">الموظفون بأكواد غير معروفة ({{ employees_count }})</h2>
+  {% if rows %}
+  <div class="table-wrap" style="max-height:60vh">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>الأيام</th>
+                 <th>الأكواد الخام</th>
+                 <th>دقائق التأخير</th><th>التصاريح</th><th>التصاريح × 120</th>
+                 <th>الإجمالي</th><th>الباقي / التجاوز</th><th>التصحيح</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="ltr">{{ row.employee_code }}
+            {% if not row.in_file %}<div class="badge no" style="font-size:11px">مش في ملف الموظفين</div>{% endif %}</td>
+          <td>{{ row.employee_name }}</td>
+          <td>{{ row.region or '—' }}{% if row.region_source == 'الكشف' %}
+            <span class="muted" style="font-size:11px">(من الكشف)</span>{% endif %}</td>
+          <td class="ltr">{{ row.days|map(attribute='day')|join('، ') }}</td>
+          <td class="ltr">{{ row.codes|join('، ') }}</td>
+          <td class="ltr">{{ row.minutes.minutes|round(2) }}</td>
+          <td class="ltr">{{ row.minutes.permits|round(2) }}</td>
+          <td class="ltr">{{ row.minutes.permit_minutes|round(2) }}</td>
+          <td class="ltr"><strong>{{ row.minutes.total|round(2) }}</strong></td>
+          <td>{% if row.minutes.over %}<span class="badge no">تجاوز {{ row.minutes.over|round(2) }}</span>
+              {% else %}<span class="badge ok">باقي {{ row.minutes.remaining|round(2) }}</span>{% endif %}</td>
+          <td>
+            {% if can_modify %}
+            {% for day in row.days %}
+            <form method="post" action="{{ url_for('tafreegh_review.fix') }}" class="toolbar" style="margin:0 0 4px">
+              <input type="hidden" name="row_id" value="{{ day.id }}">
+              <input type="hidden" name="month" value="{{ month }}">
+              <span class="muted" style="font-size:12px">يوم {{ day.day|day }}:</span>
+              <input type="text" name="code" value="{{ day.code }}" size="6" class="ltr">
+              <button class="btn small">صحّح</button>
+              {% if day.corrected %}<span class="badge ok" style="font-size:11px">مصحّح</span>{% endif %}
+            </form>
+            {% endfor %}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش موظفين بأكواد غير معروفة في الشهر/المدى ده. لو الشهر لسه ما استوردتش أكواده، استورد الكشف الأول.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">أكواد الشهر كلها ({{ codes_known|length + codes_unknown|length }})</h2>
+  <p class="muted" style="margin-top:0">القايمة دي عشان تراجع بنفسك كل الأكواد اللي ظهرت في الشهر وعددها.</p>
+  <div class="table-wrap" style="max-height:40vh">
+    <table>
+      <thead><tr><th>الكود</th><th>عدد الأيام</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for item in codes_known + codes_unknown %}
+        <tr><td class="ltr">{{ item.code }}</td><td>{{ item.count }}</td>
+            <td>{% if '?' in item.code %}<span class="badge no">غير معروف</span>
+                {% else %}<span class="badge ok">معروف</span>{% endif %}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">مفيش أكواد مخزّنة للشهر ده.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

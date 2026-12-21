@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}الحالات{% endblock %}
+{% block content %}
+<h1>الحالات</h1>
+<div class="notice">
+  كل عائلة حالة هي تصفية على جدول المعاملات بنفس شروط استعلامات Access الأصلية
+  (<code>qur_*_main</code>، <code>qur_*_tam</code>، <code>qur_*_NOtam</code>).
+  الشاشات جديدة وليست نسخة من تصميم النماذج الأصلية. الشروط الحرفية في <code>docs/cases.md</code>.
+</div>
+<div class="table-wrap">
+<table>
+  <thead><tr>
+    <th>الحالة</th><th>مدة التنبيه (يوم)</th><th>متابعة</th><th>لم يتم الرد</th>
+    <th>تم الرد</th><th>متأخرة</th><th>نوع المطابقة</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for f in families %}
+    <tr>
+      <td><strong>{{ f.label }}</strong></td>
+      <td>{{ f.alert_days }}</td>
+      <td><a href="{{ url_for('cases.family_view', key=f.key, view='main') }}">{{ f.counts.main }}</a></td>
+      <td><a href="{{ url_for('cases.family_view', key=f.key, view='pending') }}">{{ f.counts.pending }}</a></td>
+      <td><a href="{{ url_for('cases.family_view', key=f.key, view='done') }}">{{ f.counts.done }}</a></td>
+      <td><a href="{{ url_for('cases.family_view', key=f.key, view='late') }}">{{ f.counts.late }}</a></td>
+      <td class="muted">
+        {% if f.main_mode == 'contains' %}المتابعة: يحتوي «{{ f.main_pattern }}»
+        {% else %}المتابعة: يساوي «{{ f.main_pattern }}»{% endif %}
+        {% if f.status_mode == 'equals' %} / الرد: يساوي «{{ f.status_pattern }}»{% endif %}
+        {% if f.conflict_note %}<br><span class="badge special">تعارض في التعريف</span>{% endif %}
+      </td>
+      <td>{% if can_edit %}<a class="btn small" href="{{ url_for('cases.new', key=f.key) }}">تسجيل حالة</a>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

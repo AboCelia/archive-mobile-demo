@@ -1,0 +1,527 @@
+{% extends "base.html" %}
+{% block title %}ملف {{ row.name }}
+<div class="card" id="sec-attendance">
+  <h2 style="margin-top:0">الحضور ({{ totals.attendance|ar }})</h2>
+  {% if attendance %}
+  <div class="table-wrap" style="max-height:45vh">
+  <table>
+    <thead><tr><th>من تاريخ</th><th>إلى تاريخ</th><th>الموقع</th><th>الملاحظات</th>
+      <th>الدخول</th><th>الخروج</th><th>المنطقة</th></tr></thead>
+    <tbody>
+    {% for a in attendance %}
+      <tr><td>{{ a.from_date|day }}</td><td>{{ a.to_date|day }}</td><td>{{ a.site or '' }}</td>
+        <td>{{ a.note or '' }}</td><td>{{ a.check_in or '' }}</td><td>{{ a.check_out or '' }}</td>
+        <td>{{ a.region or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if totals.attendance > attendance|length %}<p class="muted">معروض آخر {{ attendance|length|ar }} صف من {{ totals.attendance|ar }}.</p>{% endif %}
+  {% else %}<p class="muted">مفيش سجل حضور للموظف ده.</p>{% endif %}
+</div>
+
+<div class="card" id="sec-tafreegh">
+  <h2 style="margin-top:0">التفريغي ({{ totals.tafreegh|ar }} يوم)</h2>
+  {% if tafreegh_totals and (tafreegh_totals.minutes or tafreegh_totals.permits) %}
+  <p class="muted">إجمالي الدقائق: {{ (tafreegh_totals.minutes or 0)|round(2) }} —
+     التصاريح: {{ (tafreegh_totals.permits or 0)|round(2) }}</p>
+  {% endif %}
+  {% if tafreegh %}
+  <div class="table-wrap" style="max-height:40vh">
+  <table>
+    <thead><tr><th>التاريخ</th><th>الشهر</th><th>اليوم</th><th>المنطقة</th><th>الكود</th></tr></thead>
+    <tbody>
+    {% for t in tafreegh %}
+      <tr><td>{{ t.work_date|day }}</td><td>{{ t.work_month or '' }}</td><td>{{ t.day or '' }}</td>
+        <td>{{ t.region or '' }}</td><td>{{ t.code or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if totals.tafreegh > tafreegh|length %}<p class="muted">معروض آخر {{ tafreegh|length|ar }} يوم من {{ totals.tafreegh|ar }}.</p>{% endif %}
+  {% else %}<p class="muted">مفيش أيام تفريغي مسجلة للموظف ده.</p>{% endif %}
+</div>
+
+<div class="card" id="sec-oracle">
+  <h2 style="margin-top:0">قرارات أوراكل ({{ totals.oracle|ar }})</h2>
+  {% if oracle %}
+  <div class="table-wrap" style="max-height:45vh">
+  <table>
+    <thead><tr><th>رقم القرار</th><th>النوع</th><th>من تاريخ</th><th>إلى تاريخ</th>
+      <th>المنطقة</th><th>الرد</th><th>تاريخ الرد</th><th>ملاحظات</th></tr></thead>
+    <tbody>
+    {% for o in oracle %}
+      <tr><td>{{ o.decision_no or '' }}</td><td>{{ o.decision_type or '' }}</td>
+        <td>{{ o.from_date|day }}</td><td>{{ o.to_date|day }}</td><td>{{ o.region or '' }}</td>
+        <td>{{ o.answer or '' }}</td><td>{{ o.date_answer|day }}</td><td>{{ o.notes or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if totals.oracle > oracle|length %}<p class="muted">معروض آخر {{ oracle|length|ar }} من {{ totals.oracle|ar }}.</p>{% endif %}
+  {% else %}<p class="muted">مفيش قرارات أوراكل للموظف ده.</p>{% endif %}
+</div>
+{% endblock %}
+{% block content %}
+<h1>{{ row.name }} <span class="muted">— رقم الأداء {{ row.code }}</span>
+  {% if is_placeholder %}<span class="badge special">سجل بديل — مش موظف حقيقي</span>{% endif %}
+  {% if not row.active %}<span class="badge no">منتهي الخدمة</span>{% endif %}</h1>
+{% if row.service_last_event %}
+<p class="muted" style="margin:0 0 8px">حالة الخدمة:
+  <b>{{ 'منتهي الخدمة' if not row.active else 'على الخدمة' }}</b>
+  · آخر حدث: {{ row.service_last_event }}{% if row.service_last_event_date %} ({{ row.service_last_event_date|day }}){% endif %}
+  {% if not row.active and row.end_reason %} · نوع القرار: {{ row.end_reason }}{% endif %}
+  {% if not row.active and row.end_date %} · تاريخ الانتهاء: {{ row.end_date|day }}{% endif %}
+</p>
+{% endif %}
+
+
+<div class="stats" style="margin:6px 0 10px">
+  <a class="stat" href="#sec-records"><div class="num">{{ totals.transactions|ar }}</div><div class="lbl">معاملات</div></a>
+  <a class="stat" href="#sec-decisions"><div class="num">{{ totals.decisions|ar }}</div><div class="lbl">قرارات</div></a>
+  <a class="stat" href="#sec-attendance"><div class="num">{{ totals.attendance|ar }}</div><div class="lbl">حضور</div></a>
+  <a class="stat" href="#sec-tafreegh"><div class="num">{{ totals.tafreegh|ar }}</div><div class="lbl">أيام تفريغي</div></a>
+  <a class="stat" href="#sec-oracle"><div class="num">{{ totals.oracle|ar }}</div><div class="lbl">قرارات أوراكل</div></a>
+  <a class="stat" href="#sec-promotions"><div class="num">{{ promotions|length|ar }}</div><div class="lbl">ترقيات محفوظة</div></a>
+  <a class="stat" href="#sec-files"><div class="num">{{ totals.files|ar }}</div><div class="lbl">مرفقات</div></a>
+</div>
+<div class="toolbar">
+  <a class="btn gold" href="{{ url_for('employees.inquiry_pdf', emp_id=row.id) }}" target="_blank">PDF للطباعة</a>
+  <a class="btn" href="{{ url_for('employees.cv_view', key=row.code) }}">CV</a>
+  {% if can_modify %}<a class="btn" href="{{ url_for('employees.form_view', emp_id=row.id) }}">تعديل البيانات</a>{% endif %}
+  <a class="btn ghost" href="{{ url_for('employees.list_view') }}">رجوع للقائمة</a>
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('employees.delete_view', emp_id=row.id) }}"
+        onsubmit="return confirm('أرشفة الموظف؟');"><button class="btn red">أرشفة</button></form>
+  {% endif %}
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('employees.set_placeholder') }}" style="margin:0">
+    <input type="hidden" name="ids" value="{{ row.id }}">
+    <input type="hidden" name="value" value="{{ '0' if is_placeholder else '1' }}">
+    <input type="hidden" name="next" value="{{ url_for('employees.view_view', emp_id=row.id) }}">
+    <button class="btn ghost">{{ 'إلغاء تعليم «سجل بديل»' if is_placeholder else 'تعليم كسجل بديل' }}</button>
+  </form>
+  {% endif %}
+  <form method="get" action="{{ url_for('employees.list_view') }}" class="toolbar" style="margin:0">
+    <div class="field"><label>استعلام عن موظف آخر</label>
+      <input type="text" name="q" placeholder="رقم الأداء أو جزء من الاسم"></div>
+    <button class="btn ghost">بحث</button>
+  </form>
+</div>
+
+<div class="card">
+  <div style="display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap">
+    <div style="min-width:150px">
+      {% if has_photo %}
+        <img src="{{ url_for('employees.photo', emp_id=row.id) }}" alt="صورة {{ row.name }}"
+             style="width:150px; height:auto; border:1px solid var(--line); border-radius:8px">
+      {% else %}
+        <div class="photo-empty">
+          <div>لا توجد صورة</div>
+          <div>حط ملف <span class="path">{{ row.code }}.jpg</span><br>في مجلد الصور</div>
+          <div><span class="path">{{ photos_hint }}</span></div>
+        </div>
+      {% endif %}
+    </div>
+    <div style="flex:1; min-width:320px">
+      <table class="facts">
+        <tbody>
+          <tr><th>الاسم:</th><td>{{ row.name }}</td></tr>
+          <tr><th>رقم الأداء:</th><td class="num">{{ row.code or '—' }}</td></tr>
+          {% if not (is_viewer and 'national_id' in viewer_hidden) %}
+          <tr><th>الرقم القومي:</th><td class="num">{{ row.national_id or '—' }}</td></tr>
+          {% endif %}
+          <tr><th>النوع:</th><td>{{ row.gender or '—' }}</td></tr>
+          {% if not (is_viewer and 'mobile' in viewer_hidden) %}
+          <tr><th>الموبايل:</th><td class="num">{{ row.mobile or '—' }}</td></tr>
+          {% endif %}
+          <tr><th>تاريخ التعيين:</th><td class="num">{{ row.hire_date or '—' }}</td></tr>
+          <tr><th>الإدارة / القسم:</th><td>{{ row.department or '—' }}</td></tr>
+          <tr><th>الوظيفة:</th><td>{{ row.job_title or row.job_code_title or '—' }}</td></tr>
+          <tr><th>المنطقة:</th><td>{{ row.region or '—' }}</td></tr>
+          <tr><th>مدة الخدمة:</th>
+              <td>{% if service_text %}{{ service_text }}
+                  {% else %}<span class="muted">تاريخ بداية الخبرة غير مسجل</span>{% endif %}</td></tr>
+          <tr><th>السن:</th>
+              <td>{% if age_text %}{{ age_text }}
+                  {% else %}<span class="badge no">تاريخ الميلاد غير مسجل</span>{% endif %}</td></tr>
+          <tr><th>تاريخ المعاش:</th>
+              <td>{% if retire %}{{ retire.date|day|ltr }} <span class="muted">(السن {{ retire.age }})</span>
+                  {% else %}<span class="muted">— (بيتحسب لما تاريخ الميلاد يتسجل)</span>{% endif %}</td></tr>
+        </tbody>
+      </table>
+      {% if experience_adjust and experience_adjust.adjusted %}
+      <p class="adjust-line">
+        <strong>بداية الخبرة بعد التعديل:</strong>
+        <span class="ltr">{{ experience_adjust.adjusted }}</span>
+        <span class="muted">—
+          {% if experience_adjust.applied == 1 %}بعد قرار واحد
+          {% elif experience_adjust.applied == 2 %}بعد قرارين
+          {% elif experience_adjust.applied <= 10 %}بعد {{ experience_adjust.applied }} قرارات
+          {% else %}بعد {{ experience_adjust.applied }} قرارًا{% endif %}
+        </span>
+        <a class="muted" href="{{ url_for('settlements.index') }}?q={{ row.code }}">التفاصيل</a>
+      </p>
+      {% endif %}
+      {% if experience_adjust and experience_adjust.held %}
+      <p class="adjust-line">
+        <strong>تعديل خبرة معلّق:</strong>
+        <span class="badge no">
+          {% if experience_adjust.held|length == 1 %}قرار واحد
+          {% elif experience_adjust.held|length == 2 %}قرارين
+          {% else %}{{ experience_adjust.held|length }} قرارات{% endif %}
+        </span>
+        <span class="muted">{{ experience_adjust.held|map(attribute='reason')|join(' · ') }}</span>
+        <a class="muted" href="{{ url_for('settlements.index') }}?q={{ row.code }}">التفاصيل</a>
+      </p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if leaves and (leaves.days_total or leaves.held) %}
+<div class="card">
+  <h2 style="margin-top:0">الإجازات والإيقاف المسجلة وأثرها على الخبرة</h2>
+  <div class="stats">
+    <div class="stat"><div class="num">{{ leaves.days_total|ar }}</div><div class="lbl">إجمالي الأيام المحسوبة</div></div>
+    <div class="stat"><div class="num">{{ leaves.years|ar }}</div><div class="lbl">بالسنين</div></div>
+    <div class="stat"><div class="num">{{ leaves.days_full|ar }}</div><div class="lbl">مدة كاملة</div></div>
+    <div class="stat"><div class="num">{{ leaves.days_half|ar }}</div><div class="lbl">نص مدة (نصف وقت)</div></div>
+  </div>
+  <p class="muted" style="margin-top:0">
+    الإجمالي {{ leaves.days_total }} يوم = {{ leaves.years_text }} (التحويل تقديري: 365 يوم للسنة و30 للشهر).
+    المدة دي مأخوذة من قرارات الإجازات والإيقاف المسجلة له في شاشة القرارات، وهي اللي بتأخّر
+    بداية الخبرة، وبالتالي الترقية والتسوية.
+  </p>
+  {% if leaves.adjusted %}
+  <p>بداية الخبرة بعد التعديل: <strong class="ltr">{{ leaves.adjusted }}</strong>
+     <a class="muted" href="{{ url_for('settlements.index') }}?q={{ row.code }}">تفاصيل التعديل</a></p>
+  {% endif %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>نوع القرار</th><th>النوع:</th><th>عدد القرارات</th>
+                 <th>المدة المسجلة</th><th>المحسوبة على الخبرة</th></tr></thead>
+      <tbody>
+      {% for item in leaves.types %}
+        <tr>
+          <td>{{ item.type }}</td>
+          <td>{{ 'نص مدة' if item.kind == 'half' else 'مدة كاملة' }}</td>
+          <td>{{ item.count }}</td>
+          <td>{{ item.span }} يوم</td>
+          <td><strong>{{ item.days }} يوم</strong>
+            {% if item.kind == 'half' %}<span class="muted">(نص المدة)</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if leaves.held %}
+  <h3 style="margin-bottom:6px">قرارات إجازة/تسوية معلّقة (مش داخلة في الحساب)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>النوع</th><th>التاريخ</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for item in leaves.held %}
+        <tr><td>{{ item.type }}</td><td class="ltr">{{ item.date or '—' }}</td><td>{{ item.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if settlements %}
+<div class="card">
+  <h2 style="margin-top:0">قرارات التسوية وأثرها على بداية الخبرة</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>نوع القرار</th><th>رقم القرار</th><th>تاريخ التسوية</th><th>الخبرة</th>
+                 <th>فرق الخبرة (يوم)</th><th>التقريب (يوم)</th><th>بداية الخبرة قبل</th>
+                 <th>بداية الخبرة بعد التعديل</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for item in settlements %}
+        {% set work = item.work or {} %}
+        <tr>
+          <td>{{ item.type }}</td>
+          <td>{{ item.decision_no or '—' }}</td>
+          <td class="ltr">{{ item.date or '—' }}</td>
+          <td>
+            {% if work.counted == 'خبرة' %}<span class="badge ok">بخبرة</span>
+            {% elif work.counted == 'بدون' %}<span class="badge special">بدون خبرة</span>
+            {% else %}<span class="badge no">غير محددة</span>{% endif %}
+          </td>
+          <td>{{ work.days if work.days is not none else '—' }}</td>
+          <td>{{ work.rounded if work.rounded is not none else '—' }}
+            {% if work.capped %}<span class="muted">(الحد الأقصى)</span>{% endif %}</td>
+          <td class="ltr">{{ item.start or '—' }}</td>
+          <td class="ltr">{{ item.adjusted or '—' }}</td>
+          <td>{% if item.held %}<span class="badge no">معلّق</span>
+              <div class="muted">{{ item.held }}</div>
+              {% else %}<span class="badge ok">محسوب</span>{% endif %}</td>
+        </tr>
+        {% if work.counted == 'بدون' and not item.held %}
+        <tr><td colspan="9" class="muted">
+          تسوية «بدون خبرة»: فرق الخبرة صفر، فبداية الخبرة بعد التعديل = تاريخ التسوية نفسه
+          (<span class="ltr">{{ item.adjusted }}</span>) — مفيش مدة سابقة بتُحسب.
+        </td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin-bottom:0">
+    المعادلة من ملف «تسويات واجازات»: فرق الخبرة = نصف المدة من بداية الخبرة لتاريخ التسوية + 2 يوم،
+    ويُقرَّب لأعلى، وبداية الخبرة بعد التعديل = تاريخ التسوية − التقريب (بحد أقصى 1825 يوم).
+  </p>
+</div>
+{% endif %}
+
+{% set shown = ['code','name','national_id','gender','mobile','hire_date','department','job_title','region'] %}
+{% set groups = [] %}
+{% for name, label, kind, group in fields %}
+  {% if group not in groups %}{% set _ = groups.append(group) %}{% endif %}
+{% endfor %}
+<div class="card">
+  <h2 style="margin-top:0">باقي بيانات الموظف</h2>
+  {% set shown = ['code','name','national_id','gender','mobile','hire_date','department','job_title','region'] %}
+  {% set groups = [] %}
+  {% for name, label, kind, group in fields %}
+    {% if group not in groups %}{% set _ = groups.append(group) %}{% endif %}
+  {% endfor %}
+  <table class="facts">
+    <tbody>
+    {% for group in groups %}
+      {% set rows_in_group = [] %}
+      {% for name, label, kind, grp in fields %}
+        {% if grp == group and name not in shown and row[name] and not (is_viewer and name in viewer_hidden) %}
+          {% set _ = rows_in_group.append((name, label)) %}
+        {% endif %}
+      {% endfor %}
+      {% if rows_in_group %}
+        <tr class="facts-group"><th colspan="2">{{ group }}</th></tr>
+        {% for name, label in rows_in_group %}
+          <tr><th>{{ label }}:</th><td>{{ row[name] }}</td></tr>
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">دقائق الشهر {{ minutes_month }} — حد 240</h2>
+  <table>
+    <tbody>
+      <tr><td>دقائق التأخير</td><td class="ltr">{{ minutes.minutes|round(2) }}</td></tr>
+      <tr><td>التصاريح (عدد)</td><td class="ltr">{{ minutes.permits|round(2) }}</td></tr>
+      <tr><td>التصاريح × {{ minutes.permit_factor|int }} دقيقة</td><td class="ltr">{{ minutes.permit_minutes|round(2) }}</td></tr>
+      <tr><td><strong>الإجمالي</strong></td><td class="ltr"><strong>{{ minutes.total|round(2) }}</strong></td></tr>
+      <tr><td>{% if minutes.over %}التجاوز عن 240{% else %}الباقي من 240{% endif %}</td>
+          <td class="ltr">{% if minutes.over %}<span class="badge no">{{ minutes.over|round(2) }}</span>
+              {% else %}<span class="badge ok">{{ minutes.remaining|round(2) }}</span>{% endif %}</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin:6px 0 0">نفس قاعدة البيان اليومي والمقارنة: {{ minutes.rule }} دقيقة، والأرقام شهرية.</p>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ totals.transactions|ar }}</div><div class="lbl">معاملات</div></div>
+  <div class="stat"><div class="num">{{ totals.decisions|ar }}</div><div class="lbl">قرارات</div></div>
+  <div class="stat"><div class="num">{{ totals.incoming|ar }}</div><div class="lbl">وارد</div></div>
+  <div class="stat"><div class="num">{{ totals.outgoing|ar }}</div><div class="lbl">صادر</div></div>
+  <div class="stat"><div class="num">{{ totals.pending|ar }}</div><div class="lbl">لم يتم الرد</div></div>
+  <div class="stat"><div class="num">{{ totals.last|ltr or '—'|ar }}</div><div class="lbl">آخر حركة</div></div>
+  <div class="stat"><div class="num">{{ totals.files|ar }}</div><div class="lbl">مرفقات</div></div>
+</div>
+
+<h2>كل ما سُجّل له</h2>
+<div class="card">
+  <div class="muted" style="margin-bottom:10px">
+    المعاملات والقرارات في قائمة واحدة، الأحدث أولًا. اضغط «فتح» لعرض السجل كاملًا.
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>النوع</th><th>التاريخ</th><th>البيان</th><th>التفاصيل</th><th>الحالة</th><th>إلى تاريخ</th><th></th></tr></thead>
+      <tbody>
+      {% for item in timeline %}
+        <tr>
+          <td>{{ item.kind }}{% if item.direction %} ({{ item.direction }}){% endif %}</td>
+          <td>{{ item.date|day|ltr }}</td>
+          <td>{{ item.label }}</td>
+          <td>{{ item.detail }}</td>
+          <td>{{ item.state }}{% if item.answer_date %} — {{ item.answer_date|day|ltr }}{% endif %}</td>
+          <td>{{ item.end_date|day|ltr }}</td>
+          <td><a class="btn small" href="{{ item.url }}">فتح</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">لا توجد معاملات أو قرارات مسجلة لهذا الموظف.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2>سجل الترقيات المحفوظ</h2>
+<div class="card">
+  {% if promotions %}
+  <table>
+    <thead><tr><th>حتى تاريخ</th><th>الوظائف</th><th>سنين الخبرة</th><th>فرق السنتين</th><th>الاستحقاق</th></tr></thead>
+    <tbody>
+    {% for p in promotions %}
+      <tr><td>{{ p.as_of_date|day }}</td><td>{{ p.job_code_title }}</td><td>{{ p.years_experience }}</td>
+          <td>{{ p.two_year_diff }}</td><td>{{ p.eligibility }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">لا يوجد سجل ترقيات محفوظ.</p>{% endif %}
+</div>
+
+<h2>صور الموظف القديمة (من الأكسس)</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0">
+    <strong>{{ archive_photos|length|ar }}</strong> صورة في جدول الصور القديم.
+    الصور دي مربوطة بـ<strong>رقم الأداء والقسم</strong> — الأكسس ما كانش فيه رقم مستند
+    للصورة، فمش مربوطة بمستند معيّن.
+  </p>
+  {% if archive_photos %}
+  <div class="files-grid">
+    {% for photo in archive_photos %}
+    <div class="file-tile">
+      {% if photo.exists %}
+      <a href="{{ url_for('employees.archive_image_view', file_id=photo.id) }}" target="_blank">
+        <img src="{{ url_for('employees.archive_image_view', file_id=photo.id) }}"
+             alt="{{ photo.name }}"></a>
+      {% else %}
+      <div class="file-placeholder">مش موجودة على القرص</div>
+      {% endif %}
+      <div class="file-meta">
+        <span class="file-name">{{ photo.name }}</span>
+        <div class="muted">{{ photo.department or 'بدون قسم' }} · {{ photo.size_text }}</div>
+        {% if not photo.exists %}
+        <div class="muted" style="font-size:12px">المسار القديم: <span class="ltr">{{ photo.path_original }}</span></div>
+        {% endif %}
+      </div>
+      {% if photo.exists %}
+      <div class="toolbar" style="margin:8px 0 0">
+        <a class="btn small" href="{{ url_for('employees.archive_image_view', file_id=photo.id) }}"
+           target="_blank">فتح بالحجم الكامل</a>
+        <a class="btn small ghost" href="{{ url_for('employees.archive_image_download', file_id=photo.id) }}">تنزيل</a>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">مفيش صور قديمة مسجّلة للموظف ده.</p>
+  {% endif %}
+</div>
+
+{% if archive_unlinked %}
+<h2>صور مش مربوطة بسجل ({{ archive_unlinked|length|ar }})</h2>
+<div class="card">
+  <p class="muted" style="margin-top:0">
+    الصور دي ملهاش رقم سجل في جدول الصور (id2) أو رقمها مش موجود في السجلات.
+    مش بنربطها بالتخمين — اكتب رقم السجل الصح واضغط «اربط» لو حابب، والربط بيتسجّل
+    إنه يدوي في سجل النشاط.
+  </p>
+  <div class="files-grid">
+    {% for photo in archive_unlinked %}
+    <div class="file-tile">
+      {% if photo.exists %}
+      <a href="{{ url_for('employees.archive_image_view', file_id=photo.id) }}" target="_blank">
+        <img src="{{ url_for('employees.archive_image_view', file_id=photo.id) }}" alt="{{ photo.name }}"></a>
+      {% else %}
+      <div class="file-placeholder">مش موجودة على القرص</div>
+      {% endif %}
+      <div class="file-meta">
+        <span class="file-name">{{ photo.name }}</span>
+        <div class="muted">{{ photo.department or 'بدون قسم' }}
+          {% if photo.record_source_id %}· رقم السجل في الملف: <span class="ltr">{{ photo.record_source_id }}</span>
+          {% else %}· مفيش رقم سجل{% endif %}</div>
+      </div>
+      {% if can_edit %}
+      <form method="post" action="{{ url_for('employees.archive_image_link', file_id=photo.id) }}"
+            class="toolbar" style="margin:8px 0 0">
+        <input type="hidden" name="employee_code" value="{{ row.code }}">
+        <input type="text" name="entry_id" placeholder="رقم السجل" class="ltr" style="width:110px"
+               value="{{ photo.record_source_id }}">
+        <button class="btn small">اربط</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<h2>المرفقات والصور</h2>
+<div class="card">
+  {% if can_edit %}<form method="post" action="{{ url_for('employees.upload_file', emp_id=row.id) }}"
+        enctype="multipart/form-data" class="toolbar" id="emp-attach-form"
+        data-owner-id="{{ row.id }}">
+    <div class="field" style="flex:1"><label>ملف</label><input type="file" name="file" required></div>
+    <div class="field"><label>النوع</label><input type="text" name="category" placeholder="قرار / صورة / مستند"></div>
+    <div class="field" style="flex:1"><label>ملاحظة</label><input type="text" name="note"></div>
+    <button class="btn">رفع</button>
+    <span class="muted" id="emp-attach-status"></span>
+  </form>
+  <script>
+  (function () {
+    var form = document.getElementById('emp-attach-form');
+    if (!form) { return; }
+    var status = document.getElementById('emp-attach-status');
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var data = new FormData(form);
+      status.textContent = 'بيرفع…';
+      fetch('/attachments/employee/' + form.dataset.ownerId, {method: 'POST', body: data})
+        .then(function (r) { return r.json(); })
+        .then(function (payload) {
+          if (!payload.ok) { status.textContent = payload.error || 'ما اترفعش'; return; }
+          var body = document.querySelector('#emp-files-table tbody');
+          if (!body) { window.location.reload(); return; }
+          body.innerHTML = '';
+          payload.files.forEach(function (file) {
+            var tr = document.createElement('tr');
+            var name = document.createElement('td');
+            var link = document.createElement('a');
+            link.href = file.url; link.textContent = file.name;
+            name.appendChild(link);
+            tr.appendChild(name);
+            [file.kind, '', file.size].forEach(function (text) {
+              var td = document.createElement('td');
+              td.textContent = text || '';
+              tr.appendChild(td);
+            });
+            body.appendChild(tr);
+          });
+          form.reset();
+          status.textContent = 'اترفع وظهر في القايمة';
+        })
+        .catch(function () { status.textContent = 'حصلت مشكلة في الرفع'; });
+    });
+  })();
+  </script>{% endif %}
+
+  {% if files %}
+  <table id="emp-files-table">
+    <thead><tr><th>الملف</th><th>النوع:</th><th>ملاحظة</th><th>تاريخ الإضافة</th><th></th></tr></thead>
+    <tbody>
+    {% for f in files %}
+      <tr>
+        <td>{% if can_edit %}<a href="{{ url_for('employees.download_file', file_id=f.id) }}">{{ f.original_name }}</a>{% else %}{{ f.original_name }}{% endif %}</td>
+        <td>{{ f.category }}</td><td>{{ f.note }}</td><td>{{ f.added_at|day }}</td>
+        {% if can_edit %}
+        <td>
+          <form method="post" action="{{ url_for('employees.delete_file', file_id=f.id) }}"
+                onsubmit="return confirm('حذف الملف؟');"><button class="btn small red">حذف</button></form>
+        </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">لا توجد مرفقات.</p>{% endif %}
+</div>
+{% endblock %}

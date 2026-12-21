@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — طباعة{% endblock %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 style="margin:0">{{ title }}</h1>
+  <div class="muted">
+    {% if info.title %}{{ info.title }}{% endif %}
+    {% if period %} · {{ period }}{% endif %}
+    · عدد الصفوف: {{ rows|length }}
+    {% if only_errors %} · التي فيها أخطاء فقط{% endif %}
+    {% if approval %} · {{ approval }}{% endif %}
+  </div>
+</div>
+<div class="toolbar" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  <a class="btn ghost small"
+     href="{{ url_for('statement.export_rows', batch_id=info.id, code=code) }}">Excel</a>
+  <a class="btn ghost small" href="{{ back_url }}">رجوع للشاشة</a>
+</div>
+<div class="table-wrap">
+<table class="print-table">
+  <thead><tr><th>المسلسل</th>{% for key, label, kind in columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td class="num">{{ loop.index|ar }}</td>{% for key, label, kind in columns %}<td{% if kind in ('num', 'date') %} class="ltr"{% endif %}>{{ cell(row, key, kind) }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not rows %}<p class="muted">مفيش صفوف مطابقة.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}فرق التفريغي — طباعة{% endblock %}
+{% block print_css %}@page{size:A4 landscape; margin:8mm}{% endblock %}
+{% block content %}
+<div class="print-head">
+  <h1 style="margin:0">فرق التفريغي — قديم / جديد</h1>
+  <div class="muted">
+    شهر {{ month }} · القديم: {{ old_name }} · الجديد: {{ new_name }}
+  </div>
+  <div class="muted">
+    {{ totals.employees }} موظف اتغيّر · {{ rows|length }} يوم مختلف
+    (اتضاف {{ totals.added }} · اتشال {{ totals.removed }} · اتغيّر {{ totals.changed }})
+  </div>
+</div>
+<div class="toolbar" style="gap:8px">
+  <button class="btn small" onclick="window.print()">طباعة</button>
+  <a class="btn ghost small" href="{{ url_for('tafreegh_review.compare_export', fmt='xlsx', token=token) }}">Excel</a>
+  <a class="btn ghost small" href="{{ url_for('tafreegh_review.compare_export', fmt='pdf', token=token) }}">PDF</a>
+</div>
+<div class="table-wrap">
+<table class="print-table">
+  <thead><tr><th>المسلسل</th>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td class="num">{{ loop.index|ar }}</td>{% for cell in row %}<td{% if loop.index in (1, 4, 6, 7) %} class="ltr"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not rows %}<p class="muted">مفيش أي فرق بين الكشفين.</p>{% endif %}
+{% endblock %}

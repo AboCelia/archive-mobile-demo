@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}استيراد الملاحظات{% endblock %}
+{% block content %}
+<h1>استيراد جدول الملاحظات</h1>
+{% if result %}
+<div class="stats">
+  <div class="stat"><div class="num">{{ result.added|ar }}</div><div class="lbl">اتضاف</div></div>
+  <div class="stat"><div class="num">{{ result.updated|ar }}</div><div class="lbl">اتحدث</div></div>
+  <div class="stat"><div class="num">{{ result.skipped|length|ar }}</div><div class="lbl">اتخطى</div></div>
+  <div class="stat"><div class="num">{{ result.total|ar }}</div><div class="lbl">صفوف الملف</div></div>
+</div>
+{% if result.skipped %}
+<div class="table-wrap">
+  <table><thead><tr><th>صف الملف</th><th>السبب</th></tr></thead><tbody>
+  {% for item in result.skipped %}<tr><td>{{ item.row }}</td><td>{{ item.reason }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endif %}
+<p class="muted">المطابقة على مفتاح الأكسس <code>ids</code>، ولو مفيش مفتاح على العنوان.</p>
+{% endif %}
+<form method="post" enctype="multipart/form-data" class="toolbar">
+  <div class="field"><label>ملف الملاحظات (xlsx أو csv — أعمدة: ids، title، nots، date)</label>
+    <input type="file" name="file" accept=".xlsx,.csv"></div>
+  <button class="btn">استيراد</button>
+  <a class="btn ghost" href="{{ url_for('crud.list_view', entity_name='note_types') }}">شاشة الملاحظات</a>
+</form>
+{% endblock %}

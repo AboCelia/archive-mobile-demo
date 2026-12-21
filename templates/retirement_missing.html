@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}بلا تاريخ ميلاد{% endblock %}
+{% block content %}
+<h1>بلا تاريخ ميلاد <span class="muted">({{ total|ar }} من {{ active_total|ar }} موظف نشط)</span></h1>
+<div class="card">
+  <p class="muted" style="margin:0 0 8px">
+    القايمة دي لوحدها عن قصد: السجلات دي مش بيدخل فيها حساب سن المعاش، وبتتحمّل بس لما تطلبها.
+    سجلاتهم باقية في القاعدة بمنطقتهم زي ما هي.
+  </p>
+  <a class="btn ghost" href="{{ url_for('lifecycle.retirement') }}">رجوع لشاشة بلوغ سن المعاش</a>
+</div>
+{% if rows %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>الإدارة</th><th>المنطقة</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td class="ltr">{{ r.code or '—' }}</td><td>{{ r.name or '—' }}</td>
+        <td>{{ r.department or '' }}</td><td>{{ r.region or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><p class="muted">مفيش موظف نشط من غير تاريخ ميلاد.</p></div>
+{% endif %}
+{% endblock %}

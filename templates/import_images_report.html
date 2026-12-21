@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}صور مش مربوطة بسجل{% endblock %}
+{% block content %}
+<h1>صور مش مربوطة بسجل</h1>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ numbers.total|ar }}</div><div class="lbl">إجمالي الصور</div></div>
+    <div class="stat"><div class="num">{{ numbers.linked|ar }}</div><div class="lbl">مربوطة بسجل</div></div>
+    <div class="stat"><div class="num">{{ numbers.unlinked|ar }}</div><div class="lbl">مش مربوطة</div></div>
+    <div class="stat"><div class="num">{{ numbers.manual|ar }}</div><div class="lbl">ربط يدوي</div></div>
+  </div>
+  <p class="muted" style="margin-bottom:0">
+    المفتاح النهائي للربط: <strong>رقم الأداء + القسم + رقم السجل</strong>.
+    الصور اللي ملهاش رقم سجل ({{ numbers.no_id2|ar }}) أو رقم سجلها مالوش سجل مطابق
+    ({{ numbers.no_record|ar }}) ما بترتبطش بالتخمين — بتنزل هنا وتتربط بالإيد.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">ابحث عن السجل</h2>
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:2">
+      <label>رقم الأداء أو رقم السجل أو اسم الموظف</label>
+      <input name="q" value="{{ q }}" placeholder="مثال: 801269 أو 4000">
+    </div>
+    <button class="btn">بحث</button>
+    <a class="btn ghost" href="{{ url_for('imports_ui.page', entity='archive_images') }}">استيراد الصور</a>
+    <a class="btn ghost" href="{{ url_for('imports_ui.image_disk_report') }}">مرفقات مش موجودة على القرص</a>
+  </form>
+  {% if q and not records %}
+  <p class="muted">مفيش سجل مطابق لـ «{{ q }}».</p>
+  {% endif %}
+  {% if records %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم السجل</th><th>رقم الأداء</th><th>الاسم</th><th>القسم</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        {% for record in records %}
+        <tr>
+          <td class="ltr">{{ record.entry_id }}</td>
+          <td class="ltr">{{ record.code }}</td>
+          <td>{{ record.name }}</td>
+          <td>{{ record.department }}</td>
+          <td class="ltr">{{ record.from_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">الصور ({{ photos|length|ar }})</h2>
+  {% if not photos %}
+  <p class="muted">كل الصور مربوطة بسجلاتها.</p>
+  {% else %}
+  <div class="table-wrap" style="max-height:60vh">
+    <table>
+      <thead>
+        <tr><th>الصورة</th><th>رقم الأداء</th><th>القسم</th><th>رقم السجل في الملف</th>
+            <th>الحالة</th><th>اربط بسجل</th></tr>
+      </thead>
+      <tbody>
+        {% for photo in photos %}
+        <tr>
+          <td>{{ photo.name }}</td>
+          <td class="ltr">{{ photo.employee_code or '—' }}</td>
+          <td>{{ photo.department or '—' }}</td>
+          <td class="ltr">{{ photo.record_source_id or '—' }}</td>
+          <td>
+            {% if not photo.record_source_id %}<span class="badge warn">ملهاش رقم سجل</span>
+            {% else %}<span class="badge">رقم السجل مالوش سجل مطابق</span>{% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('employees.archive_image_link', file_id=photo.id) }}"
+                  class="toolbar" style="margin:0">
+              <input name="entry_id" list="records-{{ photo.id }}" placeholder="رقم السجل" required
+                     style="width:110px" value="{{ q if q else '' }}">
+              <datalist id="records-{{ photo.id }}">
+                {% for record in records %}
+                <option value="{{ record.entry_id }}">{{ record.name }} — {{ record.department }}</option>
+                {% endfor %}
+              </datalist>
+              <input type="hidden" name="employee_code" value="{{ photo.employee_code or '' }}">
+              <button class="btn small">اربط</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">الربط اليدوي بيتسجّل في سجل النشاط ومعلّم إنه يدوي (manual=1).</p>
+  {% endif %}
+</div>
+{% endblock %}

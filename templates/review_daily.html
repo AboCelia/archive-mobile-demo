@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}مراجعة البيان اليومي على التفريغي{% endblock %}
+{% block content %}
+<h1>مراجعة البيان اليومي على التفريغي</h1>
+<div class="notice">
+  الأعمدة والترتيب زي Access: أعمدة استعلام_الأساسي الأول، وبعدها الأعمدة المحسوبة في استعلام2
+  بنفس أسمائها وشروطها. قيم التفريغي (الدقائق والتصاريح) بتيجي من الجدول لكل موظف في اليوم.
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>البيان اليومي</label>
+      <select name="batch">
+        {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if b.id|string == batch_id|string }}>{{ b.title }} — {{ b.period }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn">اعرض</button>
+    {% if rows %}
+    <a class="btn ghost" href="{{ url_for('review_daily.export', batch=batch_id) }}">Excel</a>
+    {% endif %}
+  </form>
+  <p class="muted">صفوف البيان: {{ total }} — منها {{ flagged }} فيها علامة واحدة على الأقل.
+    <span style="margin-inline-start:12px">
+      <a class="btn {{ '' if show_all else 'gold' }}" href="?batch={{ batch_id }}">الأخطاء بس</a>
+      <a class="btn {{ 'gold' if show_all else 'ghost' }}" href="?batch={{ batch_id }}&all=1">كل الصفوف</a>
+      <a class="btn ghost" href="{{ url_for('review_daily.export_errors', batch=batch_id) }}">تصدير الأخطاء</a>
+      <a class="btn ghost" href="{{ url_for('review_daily.export_minutes', batch=batch_id) }}">الدقائق والتصاريح</a>
+    </span>
+  </p>
+  {% if total and not matched %}
+  <p class="badge no">مفيش ربط بين البيان اليومي والتفريغي: ولا صف لقى قيمه في التفريغي.
+    الربط: تاريخ البيان اليومي (كامل) = شهر استيراد التفريغي + رقم اليوم في الكشف.
+    البيان ده شهره <b>{{ period }}</b>{% if months %}، والتفريغي المستورد شهوره:
+    <b>{{ months|join('، ') }}</b>{% endif %}. اتأكد إن الشهرين واحد.</p>
+  {% elif total and matched < total %}
+  <p class="muted">اتربط {{ matched|ar }} صف من {{ total|ar }} بقيم التفريغي — الباقي
+    مالوش قيمة في التفريغي (يوم مش موجود في الملف أو الموظف مش فيه).</p>
+  {% endif %}
+</div>
+
+{% with rows=rows, checked=checked, errors=errors, show_all=show_all, comparison=comparison, computed_rest=computed_rest %}
+  {% include "_review_daily_table.html" %}
+{% endwith %}
+{% endblock %}

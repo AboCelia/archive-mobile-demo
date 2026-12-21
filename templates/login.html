@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}تسجيل الدخول{% endblock %}
+{% block content %}
+<div class="login-wrap card">
+  <h1 style="text-align:center">🗂️ الأرشيف الإلكتروني</h1>
+  <p class="muted" style="text-align:center">سجّل الدخول للمتابعة</p>
+  <form method="post">
+    <div style="margin-bottom:12px">
+      <label>اسم المستخدم</label>
+      <input type="text" name="username" autofocus required>
+    </div>
+    <div style="margin-bottom:16px">
+      <label>كلمة السر</label>
+      <input type="password" name="password" required>
+    </div>
+    <button class="btn" style="width:100%">دخول</button>
+  </form>
+</div>
+{% endblock %}

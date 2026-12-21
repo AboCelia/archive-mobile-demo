@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}حافز الشهر{% endblock %}
+{% block content %}
+<h1>حافز الشهر — المخزَّن</h1>
+<div class="notice">
+  مبني على جدولَي الملف الأصلي <code>hafiz_store</code> و<code>import_hafiz</code> واستعلامَي
+  <code>qur_add_hafiz</code> و<code>qur_hafiz</code>. الفلاتر: شهر الحافز، المنطقة، قيمة الحافز، وبحث حر.
+  <br><strong>فرق مقصود:</strong> في الملف الأصلي تراكمت صفوف فارغة تمامًا (6,118 من 16,663 صفًا، 37%)
+  لأن مفتاح التجميع الفارغ لا يُطابق نفسه عند الاستيراد. هنا لا تُضاف الصفوف الفارغة، وتظهر في المعاينة
+  مع سبب الحجب.
+</div>
+
+{% if can_edit %}
+<div class="card">
+  <h2 style="margin-top:0">استيراد ملف حافز</h2>
+  <form method="post" action="{{ url_for('hafiz.import_file') }}" enctype="multipart/form-data" class="toolbar">
+    <div class="field" style="flex:2">
+      <label>ملف Excel — أعمدة: idd_hafiz، name_hafiz، edara، elmanteka، elhafiz، hafiz_month، colect</label>
+      <input type="file" name="file" accept=".xlsx" required>
+    </div>
+    <button class="btn">استيراد ومراجعة</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>شهر الحافز</label>
+      <select name="month"><option value="">الكل</option>
+        {% for m in months %}<option value="{{ m }}" {{ 'selected' if month == m }}>{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>المنطقة</label>
+      <select name="region"><option value="">الكل</option>
+        {% for r in regions %}<option value="{{ r }}" {{ 'selected' if region == r }}>{{ r }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>قيمة الحافز</label><input type="text" name="value" value="{{ value }}"></div>
+    <div class="field"><label>بحث</label><input type="text" name="q" value="{{ q }}"></div>
+    <button class="btn">عرض</button> <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+    {% if can_edit %}
+    <a class="btn ghost" href="{{ url_for('hafiz.export', fmt='xlsx') }}">Excel</a>
+    <a class="btn ghost" href="{{ url_for('hafiz.export', fmt='pdf') }}">PDF</a>
+    {% endif %}
+  </form>
+  <p class="muted">النتائج: {{ total.c }} صفًا — إجمالي الحافز: {{ '%.0f'|format(total.s or 0) }}</p>
+</div>
+
+
+
+<div class="table-wrap">
+<table>
+  <thead><tr>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% for key, label in columns %}
+        {% if key in ('employee_code','value','colect') %}<td class="ltr">{{ row[key] if row[key] is not none else '' }}</td>
+        {% else %}<td>{{ row[key] if row[key] is not none else '' }}</td>{% endif %}
+      {% endfor %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ columns|length }}">لا توجد صفوف مخزَّنة بعد. ابدأ باستيراد ملف حافز.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

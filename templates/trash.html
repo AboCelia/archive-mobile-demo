@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}المحذوفات{% endblock %}
+{% block content %}
+<h1>المحذوفات <span class="muted">({{ total }})</span></h1>
+
+<div class="notice">
+  أي حذف من أي شاشة بيحفظ نسخة كاملة هنا: بيانات السجل ومرفقاته. الاسترجاع بيرجّع
+  السجل بمرفقاته. الحذف النهائي من الشاشة دي بس، وبعد تأكيد.
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>النوع</label>
+      <select name="kind">
+        <option value="">الكل ({{ total }})</option>
+        {% for group in groups %}
+          <option value="{{ group.table }}" {{ 'selected' if kind == group.table }}>{{ group.label }} ({{ group.count }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field" style="flex:1"><label>بحث في الوصف أو اسم من حذف</label>
+      <input type="text" name="q" value="{{ term }}" placeholder="مثال: 801269 أو قرار"></div>
+    <button class="btn">بحث</button>
+    <a class="btn ghost" href="{{ url_for('trash.index') }}">بحث جديد</a>
+  </form>
+</div>
+
+<div class="card">
+  {% if items %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>النوع</th><th>الوصف</th><th>المرفقات</th><th>تاريخ الحذف</th>
+                 <th>حذفه</th><th>إجراءات</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td>{{ item.kind_label }}</td>
+          <td>{{ item.label }}</td>
+          <td>{{ item.files_count if item.files_count else '—' }}</td>
+          <td class="ltr">{{ item.deleted_at|day }}</td>
+          <td>{{ item.deleted_by or '—' }}</td>
+          <td>
+            <div class="toolbar" style="margin:0">
+              <form method="post" action="{{ url_for('trash.restore', trash_id=item.id) }}"
+                    style="display:inline">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="btn small">استرجاع</button>
+              </form>
+              {% if can_edit %}
+              <form method="post" action="{{ url_for('trash.purge', trash_id=item.id) }}"
+                    style="display:inline"
+                    onsubmit="return confirm('حذف نهائي لـ«{{ item.label }}»؟ مش هينفع يترجع بعد كده.');">
+                <input type="hidden" name="confirm" value="1">
+                <button class="btn small red">حذف نهائي</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش محذوفات{{ ' مطابقة للبحث' if kind or term else '' }}.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">الأنواع المشمولة في المحذوفات</h2>
+  <p class="muted" style="margin-top:0">كل نوع من دول بيُحذف حذفًا ناعمًا ويرجع من هنا بمرفقاته:</p>
+  <p>{% for key, label in kinds.items() %}<span class="badge">{{ label }}</span> {% endfor %}</p>
+</div>
+{% endblock %}

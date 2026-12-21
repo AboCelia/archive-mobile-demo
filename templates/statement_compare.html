@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}مقارنة {{ info.title }} بالتفريغي{% endblock %}
+{% block content %}
+<h1>مقارنة البيان بالتفريغي <span class="muted">— {{ info.title }}</span></h1>
+
+<div class="notice">
+  الرقم المقارن هو نفسه رقم التجميع الشهري: <b>دقائق التأخير + التصاريح × 120</b>.
+  تحت كل رقم مكوّناه (الدقائق، ودقائق التصاريح) عشان تعرف أي واحد اتحرك لما يظهر فرق.
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ totals.rows|ar }}</div><div class="lbl">صف في البيان</div></div>
+  <div class="stat"><div class="num">{{ totals.compared|ar }}</div><div class="lbl">صف عنده تفريغي</div></div>
+  <div class="stat"><div class="num">{{ totals.differences|ar }}</div><div class="lbl">صف فيه فرق</div></div>
+  <div class="stat"><div class="num">{{ totals.missing_detail|ar }}</div><div class="lbl">صف بلا تفريغي</div></div>
+  <div class="stat"><div class="num">{{ totals.held|ar }}</div><div class="lbl">صف موقوف للمراجعة</div></div>
+</div>
+
+{% if not totals.compared %}
+<div class="card">
+  <p class="muted">
+    مفيش تفريغي مستورد للفترة دي، فمفيش حاجة تتقارن. البيان اليومي نفسه محسوب ومظبوط،
+    والمقارنة هتشتغل أول ما يتم استيراد ملف التفريغي لنفس الأيام.
+  </p>
+</div>
+{% endif %}
+
+{% if versions %}
+<div class="card">
+  <h2 style="margin-top:0">نسخ التفريغي المحفوظة</h2>
+  <form method="get" class="toolbar">
+    <div class="field"><label>النسخة اللي تتقارن</label>
+      <select name="tafreegh">
+        <option value="">آخر نسخة لكل شهر (افتراضي)</option>
+        {% for v in versions %}
+        <option value="{{ v.id }}" {{ 'selected' if import_id|string == v.id|string }}>نسخة {{ v.id }} — {{ v.work_month }} — {{ v.rows }} صف — {{ v.imported_at|day|ltr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn">اعرض بالمقارنة</button>
+    <a class="btn ghost" href="{{ url_for('statement.tafreegh_versions') }}">كل النسخ</a>
+    <a class="btn ghost" href="{{ url_for('statement.tafreegh_compare') }}">مقارنة نسختين (طباعة الفرق)</a>
+  </form>
+</div>
+{% endif %}
+
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('statement.batch', batch_id=info.id) }}">رجوع للمراجعة</a>
+  <a class="btn ghost" href="{{ url_for('statement.compare_xlsx', batch_id=info.id) }}">تصدير Excel</a>
+  <a class="btn ghost" href="{{ url_for('statement.compare_print', batch_id=info.id, tafreegh=import_id or '') }}" target="_blank">طباعة</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>رقم الأداء</th><th>الاسم</th><th>التاريخ</th>
+          <th>البيان (دقائق + تصاريح)</th><th>التفريغي (دقائق + تصاريح)</th>
+          <th>الفرق</th><th>الحالة</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.employee_code }}</td>
+          <td>{{ r.employee_name }}</td>
+          <td>{{ r.work_date|day|ltr }}</td>
+          <td>
+            {{ '%.0f'|format(r.app_total) }}
+            <div class="muted">{{ '%.0f'|format(r.app_minutes) }} + {{ '%.0f'|format(r.app_permits_minutes) }}</div>
+          </td>
+          <td>
+            {% if r.has_detail %}
+              {{ '%.0f'|format(r.detail_total) }}
+              <div class="muted">{{ '%.0f'|format(r.detail_minutes) }} + {{ '%.0f'|format(r.detail_permits * 120) }}
+                ({{ '%.0f'|format(r.detail_permits) }} تصريح)</div>
+            {% else %}—{% endif %}
+          </td>
+          <td>{% if r.has_detail %}{{ '%.0f'|format(r.difference) }}{% else %}—{% endif %}</td>
+          <td>
+            {% if r.held_reason %}<span class="badge special">موقوف للمراجعة</span>
+              <div class="muted">{{ r.held_reason }}</div>
+            {% elif not r.has_detail %}<span class="badge no">لا يوجد تفريغي</span>
+            {% elif r.difference|round|abs > 0 %}<span class="badge special">فرق</span>
+            {% else %}<span class="badge ok">مطابق</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">لا توجد صفوف.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

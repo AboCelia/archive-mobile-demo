@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}المعاملات والقرارات{% endblock %}
+{% block content %}
+<h1>المعاملات والقرارات <span class="muted">({{ total|ar }} سجل في الفلتر الحالي)</span></h1>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:1">
+      <label>بحث عام</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="أي جزء من السجل">
+    </div>
+    <div class="field"><label>رقم الأداء</label>
+      <input type="text" name="s_code" value="{{ fields.get('code', '') }}" class="ltr"></div>
+    <div class="field"><label>الاسم</label>
+      <input type="text" name="s_name" value="{{ fields.get('name', '') }}"></div>
+    <div class="field"><label>الموضوع</label>
+      <input type="text" name="s_subject" value="{{ fields.get('subject', '') }}"></div>
+    <div class="field"><label>رقم القرار</label>
+      <input type="text" name="s_decision_no" value="{{ fields.get('decision_no', '') }}" class="ltr"></div>
+    <div class="field"><label>النوع</label>
+      <select name="kind">
+        <option value="" {{ 'selected' if not kind }}>الكل</option>
+        <option value="transaction" {{ 'selected' if kind == 'transaction' }}>معاملة</option>
+        <option value="decision" {{ 'selected' if kind == 'decision' }}>قرار</option>
+        <option value="unknown" {{ 'selected' if kind == 'unknown' }}>نوع غير محدد</option>
+      </select>
+    </div>
+    <div class="field"><label>نوع الحالة / القرار</label>
+      <select name="type">
+        <option value="">الكل</option>
+        {% for item in type_values %}
+          {% if item.v %}
+          <option value="{{ item.v }}" {{ 'selected' if type_label == item.v }}>{{ item.v }} ({{ item.c|ar }})</option>
+          {% endif %}
+        {% endfor %}
+        <option value="{{ unknown }}" {{ 'selected' if type_label == unknown }}>{{ unknown }} ({{ (stats.transactions_unknown + stats.decisions_unknown)|ar }})</option>
+      </select>
+    </div>
+    <div class="field"><label>من تاريخ</label><input type="text" data-date name="start" value="{{ start|day }}"></div>
+    <div class="field"><label>إلى تاريخ</label><input type="text" data-date name="end" value="{{ end|day }}"></div>
+    <button class="btn">بحث</button>
+    <a class="btn ghost" href="{{ url_for('records.index') }}">بحث جديد</a>
+    {% if user.role == 'admin' %}
+    <a class="btn gold" href="{{ url_for('crud.create_view', entity_name='decisions') }}">+ قرار جديد</a>
+    <a class="btn" href="{{ url_for('crud.create_view', entity_name='transactions') }}">+ معاملة جديدة</a>
+    {% endif %}
+  </form>
+
+  <style>
+    @media screen {
+      /* جدول مضغوط: خط أصغر وحشو أقل عشان يدخل في الشاشة ويبان صفوف أكتر */
+      table.records-table {font-size:0.78rem; table-layout:auto}
+      table.records-table th, table.records-table td {padding:2px 4px; line-height:1.25;
+                                                      vertical-align:middle}
+      table.records-table thead th {padding:3px 4px}
+      table.records-table .btn.small {padding:1px 6px; font-size:0.72rem; line-height:1.15}
+      table.records-table select {font-size:0.75rem; padding:1px 3px; min-width:84px}
+      table.records-table input.answer-date {width:84px; font-size:0.75rem; padding:1px 3px}
+      table.records-table .badge {font-size:0.7rem; padding:1px 5px}
+      /* النصوص الطويلة تلتف على سطرين بحد أقصى */
+      table.records-table td.wrap2 {max-width:170px; overflow:hidden; display:-webkit-box;
+                                    -webkit-line-clamp:2; -webkit-box-orient:vertical}
+      table.records-table td.wrap2-name {max-width:130px; overflow:hidden; display:-webkit-box;
+                                         -webkit-line-clamp:2; -webkit-box-orient:vertical}
+    }
+    .answer-cell {display:flex; gap:3px; flex-wrap:wrap; align-items:center}
+    .answer-cell .badge {white-space:nowrap}
+    .answer-select.is-answered {background:#e9f7ef; border-color:#1f7a4d; color:#14532d}
+    .answer-select.is-pending {background:#fdecec; border-color:#a12b2b; color:#7f1d1d}
+    .actions-cell {display:flex; gap:3px; flex-wrap:wrap; align-items:center}
+    .actions-cell .btn {white-space:nowrap}
+  </style>
+  </style>
+  {% if can_edit %}
+  <div class="btn-row" style="margin:0 0 8px; gap:8px; flex-wrap:wrap">
+    <a class="btn small ghost" href="{{ url_for('crud.unconverted') }}">مراجعة: قرارات من غير تحويل</a>
+    <form method="post" action="{{ url_for('records.answer_all') }}" style="margin:0"
+          onsubmit="return confirm('هيتعلّم «تم الرد» على ' + '{{ total|ar }}' + ' سجل مطابق للفلتر الحالي — تمام؟');">
+      {% for key, value in request.args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <input type="hidden" name="state" value="answered">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <span class="btn-row">
+        <button class="btn small gold">تم الرد — على النتائج المظهرة</button>
+        <input type="text" data-date name="date" placeholder="تاريخ الرد (اختياري)" style="width:150px">
+      </span>
+    </form>
+    <form method="post" action="{{ url_for('records.answer_all') }}" style="margin:0"
+          onsubmit="return confirm('هيرجع ' + '{{ total|ar }}' + ' سجل مطابق للفلتر لـ«لم يتم الرد» ويتفضّى تاريخ الرد — تمام؟');">
+      {% for key, value in request.args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <input type="hidden" name="state" value="pending">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="btn small red">لم يتم الرد — على النتائج المظهرة</button>
+    </form>
+  </div>
+  {% endif %}
+  <div class="table-wrap">
+    <table class="records-table">
+
+      <thead>
+        <tr>
+          <th>النوع</th><th>نوع الحالة / القرار</th><th>رقم الأداء</th><th>الاسم</th>
+          <th>المرفقات</th><th>تاريخ الرد</th>
+          <th>الموضوع / الملاحظات</th><th>رقم القرار</th><th>من تاريخ</th><th>إلى تاريخ</th>
+          <th>أيام متبقية</th>
+          <th>الإجراء المتوقع</th>
+          <th>الرد</th><th style="width:230px">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ labels.get(row.kind, row.kind) }}</td>
+          <td>{% if row.type_label %}{{ row.type_label }}{% else %}<span class="muted">{{ unknown }}</span>{% endif %}
+            {% if row.canceled %}<span class="badge no"
+              title="القرار ملغي: رقم قرار معاملته اتشال. مش محسوب في المواعيد ولا العدّادات.">ملغي</span>{% endif %}
+            {% if row.source_transaction_id %}
+              <a class="badge special" title="القرار ده جاي من معاملة"
+                 href="{{ url_for('records.edit_record', row_id=row.source_transaction_id, kind='transactions') }}">قرار من معاملة</a>
+            {% elif row.converted %}
+              <a class="badge ok" title="اتحوّلت لقرار"
+                 href="{{ url_for('crud.list_view', entity_name='decisions', q=row.decision_no) }}">اتحوّلت لقرار</a>
+            {% elif row.decision_no %}
+              <a class="badge no" title="عليه رقم قرار ولسه معاملة — التحويل لقرار بضغطة منك"
+                 href="{{ url_for('crud.unconverted') }}">برقم قرار — لسه معاملة</a>
+            {% endif %}</td>
+          <td class="ltr">{{ row.code or '' }}</td>
+          <td class="oneline" title="{{ row.name or '' }}">{{ row.name or '' }}</td>
+          <td>
+            {% if row.files_count %}
+              <a href="{{ url_for('records.edit_record', row_id=row.row_id, kind=row.kind) }}">{{ row.files_count|ar }} مرفق</a>
+            {% else %}
+              <span class="muted">مفيش</span>
+            {% endif %}
+          </td>
+          <td class="ltr row-date-answer">{{ row.date_answer|day if row.date_answer else '—' }}</td>
+          <td class="oneline" title="{{ row.subject or '' }}">{{ row.subject or '' }}</td>
+          <td class="ltr">{{ row.decision_no or '' }}</td>
+          <td class="ltr">{{ row.from_date|day }}</td>
+          <td class="ltr">{{ row.to_date|day }}
+            {% if row.no_end_date %}<span class="badge no"
+              title="مفيش تاريخ انتهاء محسوب — غالبًا المدة من غير وحدة. السجل مش بيظهر في المواعيد القادمة.">بدون تاريخ انتهاء</span>{% endif %}</td>
+          <td class="ltr days-left">
+            {%- set dl = days_left.get(row.row_id + (0 if row.kind == 'transaction' else 100000000)) -%}
+            {%- if row.no_end_date or dl is none -%}
+              <span class="muted" title="مفيش تاريخ انتهاء، فمفيش أيام متبقية تتحسب">—</span>
+            {%- elif dl < 0 -%}
+              <span class="badge special" title="فات تاريخ الانتهاء">{{ (-dl)|ar }} يوم متأخر</span>
+            {%- elif dl == 0 -%}
+              <span class="badge special">بينتهي النهاردة</span>
+            {%- else -%}
+              {{ dl|ar }} يوم
+            {%- endif -%}
+          </td>
+          <td>
+            {% if can_edit %}
+            {% set suggested = suggestions.get(row.row_id + (0 if row.kind == 'transaction' else 100000000), '') %}
+            <div class="next-action-cell" data-kind="{{ row.kind }}" data-id="{{ row.row_id }}">
+              <select class="next-action-select" style="min-width:110px">
+                <option value="" {{ 'selected' if not row.next_action }}>
+                  {{ ('— مقترح: ' ~ suggested) if suggested else '—' }}</option>
+                {% for action in next_actions %}
+                  <option value="{{ action }}" {{ 'selected' if row.next_action == action }}>{{ action }}</option>
+                {% endfor %}
+                {% if row.next_action and row.next_action not in next_actions %}
+                  <option value="{{ row.next_action }}" selected>{{ row.next_action }}</option>
+                {% endif %}
+                <option value="__other__">قيمة أخرى…</option>
+              </select>
+            </div>
+            {% else %}{{ row.next_action or '—' }}{% endif %}
+          </td>
+          <td class="row-answer-text">{{ row.answer or '' }}</td>
+          <td>
+            {% set entity = 'transactions' if row.kind == 'transaction' else 'decisions' %}
+            {% if can_edit %}
+            <div class="actions-cell">
+            
+            {% set answered = row.answer and row.answer not in ('لم يتم الرد', '') %}
+            <div class="answer-cell" data-kind="{{ row.kind }}" data-id="{{ row.row_id }}">
+              {% if can_edit %}
+              <select class="answer-select {{ 'is-answered' if answered else 'is-pending' }}" style="min-width:105px">
+                <option value="answered" {{ 'selected' if answered }}>تم الرد</option>
+                <option value="pending" {{ 'selected' if not answered }}>لم يتم الرد</option>
+              </select>
+              <input type="text" data-date class="answer-date" value="{{ row.date_answer|day }}"
+                     placeholder="تاريخ الرد" style="width:105px; {{ '' if answered else 'display:none' }}">
+              {% else %}
+              <span class="badge {{ 'ok' if answered else 'no' }}">{{ 'تم الرد' if answered else 'لم يتم الرد' }}</span>
+              {% endif %}
+            </div>
+              <form method="post" action="{{ url_for('crud.quick_answer', entity_name=entity, row_id=row.row_id) }}"
+                    style="display:flex; gap:3px; align-items:center; margin:0">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <select name="answer" style="min-width:96px" title="الرد — فيه «تنفيذ» و«تم الرد» و«لم يتم الرد»">
+                  {% for a in answers %}
+                    <option value="{{ a }}" {{ 'selected' if row.answer == a }}>{{ a }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn small">تطبيق</button>
+              </form>
+              <a class="btn small ghost"
+                 href="{{ url_for('records.edit_record', row_id=row.row_id, kind=row.kind) }}">تعديل</a>
+              <form method="post" action="{{ url_for('crud.delete_view', entity_name=entity, row_id=row.row_id) }}"
+                    style="display:inline; margin:0"
+                    onsubmit="return confirm('حذف السجل رقم ' + '{{ row.row_id }}' + '؟ بيروح سلة المحذوفات ويرجع منها.');">
+                <button class="btn small red">حذف</button>
+              </form>
+            </div>
+            {% else %}
+              <a class="btn small ghost"
+                 href="{{ url_for('records.edit_record', row_id=row.row_id, kind=row.kind) }}">فتح</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="13" class="muted">مفيش سجلات مطابقة للفلتر ده.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pages > 1 %}
+  <div class="toolbar">
+    {% if page > 1 %}<a class="btn ghost" href="?{{ {'q': q, 'kind': kind, 'type': type_label, 'start': start, 'end': end, 'page': page - 1}|urlencode }}">السابق</a>{% endif %}
+    <span class="muted">صفحة {{ page|ar }} من {{ pages|ar }}</span>
+    {% if page < pages %}<a class="btn ghost" href="?{{ {'q': q, 'kind': kind, 'type': type_label, 'start': start, 'end': end, 'page': page + 1}|urlencode }}">التالي</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+<script>
+/* «الإجراء المتوقع» من الصف: حفظ فوري، و«قيمة أخرى…» بتسأل عن نص حر */
+(function () {
+  document.addEventListener('change', function (event) {
+    var select = event.target.closest('.next-action-select');
+    if (!select) { return; }
+    var cell = select.closest('.next-action-cell');
+    var value = select.value;
+    if (value === '__other__') {
+      value = (window.prompt('الإجراء المتوقع؟') || '').trim();
+      if (!value) { return; }
+    }
+    var body = new URLSearchParams();
+    body.append('kind', cell.dataset.kind);
+    body.append('row_id', cell.dataset.id);
+    body.append('value', value);
+    fetch('/records/next-action', {method: 'POST', body: body,
+                                   headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (data) { if (data.ok) { select.blur(); } });
+  });
+})();
+</script>
+<script>
+/* تغيير «تسجيل الرد» من الصف: حفظ فوري وتحديث البادج والتاريخ بدون إعادة تحميل */
+(function () {
+  function todayText() {
+    var d = new Date();
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+  }
+  function arabicDigits(text) {
+    var map = '٠١٢٣٤٥٦٧٨٩';
+    return String(text).replace(/[0-9]/g, function (d) { return map[+d]; });
+  }
+  function save(cell, state) {
+    var dateInput = cell.querySelector('.answer-date');
+    var body = new URLSearchParams();
+    body.append('kind', cell.dataset.kind);
+    body.append('row_id', cell.dataset.id);
+    body.append('state', state);
+    body.append('date', state === 'answered' ? (dateInput.value || todayText()) : '');
+    fetch('/records/answer-state', {method: 'POST', body: body, headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.ok) { return; }
+        var select = cell.querySelector('.answer-select');
+        if (select) {
+          select.classList.toggle('is-answered', data.label === 'تم الرد');
+          select.classList.toggle('is-pending', data.label !== 'تم الرد');
+        }
+        var shown = state === 'answered'
+          ? (data.date ? data.date.split('-').reverse().join('/') : todayText())
+          : '';
+        if (state === 'answered') {
+          dateInput.value = shown;
+          dateInput.style.display = '';
+        } else {
+          dateInput.value = '';
+          dateInput.style.display = 'none';
+        }
+        // عمود «تاريخ الرد» في نفس الصف بيتحدث كمان (كان بيفضل فاضي لحد إعادة التحميل)
+        var row = cell.closest('tr');
+        var cellDate = row ? row.querySelector('.row-date-answer') : null;
+        if (cellDate) { cellDate.textContent = shown ? arabicDigits(shown) : '—'; }
+        var answerText = row ? row.querySelector('.row-answer-text') : null;
+        if (answerText) { answerText.textContent = data.label || ''; }
+      });
+  }
+  document.addEventListener('change', function (event) {
+    var select = event.target.closest('.answer-select');
+    if (!select) { return; }
+    var cell = select.closest('.answer-cell');
+    if (!cell) { return; }
+    save(cell, select.value);
+  });
+  document.addEventListener('change', function (event) {
+    var input = event.target.closest('.answer-date');
+    if (!input) { return; }
+    var cell = input.closest('.answer-cell');
+    if (cell && cell.querySelector('.answer-select').value === 'answered') { save(cell, 'answered'); }
+  });
+})();
+</script>
+{% endblock %}

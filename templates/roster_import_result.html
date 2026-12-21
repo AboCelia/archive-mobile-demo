@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}نتيجة استيراد السركي{% endblock %}
+{% block content %}
+<h1>نتيجة استيراد السركي من Access</h1>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ counts.docs_added|ar }}</div><div class="lbl">مستند جديد اتضاف</div></div>
+  <div class="stat"><div class="num">{{ counts.docs_existing|ar }}</div><div class="lbl">مستند موجود (ما اتغيّرش)</div></div>
+  <div class="stat"><div class="num">{{ counts.entries_added|ar }}</div><div class="lbl">تكليف جديد اتضاف</div></div>
+  <div class="stat"><div class="num">{{ counts.entries_existing|ar }}</div><div class="lbl">تكليف موجود (ما اتغيّرش)</div></div>
+  <div class="stat"><div class="num">{{ skipped|length|ar }}</div><div class="lbl">صف متخطى</div></div>
+</div>
+
+<div class="card">
+  <p class="muted" style="margin-top:0">
+    المفتاح هو <strong>رقم السركي</strong>. المستندات: {{ docs_total }} صف في الملف ·
+    التكليفات: {{ entries_total }} صف في الملف. الموجود ما بيتغيّرش ولا بيتكرر، والناقص بس هو اللي بيتضاف،
+    وما اتحذفش أي حاجة من البرنامج.
+  </p>
+  <a class="btn ghost" href="{{ url_for('roster.index') }}">رجوع للسركي</a>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">الصفوف المتخطاة ({{ skipped|length }})</h2>
+  {% if skipped %}
+  <div class="table-wrap" style="max-height:55vh">
+    <table>
+      <thead><tr><th>صف الملف</th><th>النوع</th><th>رقم السركي</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for item in skipped %}
+        <tr><td>{{ item.row }}</td><td>{{ item.what }}</td>
+            <td class="ltr">{{ item.sarky_no }}</td><td>{{ item.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش صفوف متخطاة.</p>
+  {% endif %}
+</div>
+{% endblock %}

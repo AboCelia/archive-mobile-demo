@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}طباعة الفرق التجميعي{% endblock %}
+{% block content %}
+<h1>طباعة الفرق التجميعي</h1>
+<div class="notice">
+  دفعتان مستوردتان من التجميعي: لكل موظف صف «قديم» وصف «جديد» بنفس الأعمدة، والفرق بينهما.
+</div>
+<h2 style="margin-top:14px">مقارنة مباشرة: ملفين من جهازك</h2>
+<div class="notice">
+  اختار ملف التجميعي القديم وملف التجميعي الجديد من جهازك، والفرق يظهر على طول.
+  <b>الملفان مش بيتحفظوا</b> ومش بيظهروا في قايمة النسخ المحفوظة تحت.
+</div>
+<form method="post" action="{{ url_for('differences.upload_two') }}" enctype="multipart/form-data" class="filters">
+  <input type="hidden" name="mode" value="live">
+  <label>التجميع القديم <input type="file" name="old_file" accept=".xlsx,.xls"></label>
+  <label>التجميع الجديد <input type="file" name="new_file" accept=".xlsx,.xls"></label>
+  <label class="inline"><input type="checkbox" name="all" value="1"> اعرض كل الموظفين (مش اللي فيه فرق بس)</label>
+  <span class="btn-row">
+    <button class="btn small" type="submit">قارن الملفين على طول (من غير ما يتحفظوا)</button>
+  </span>
+</form>
+<p class="muted">لو عايز تحفظ النتيجة Excel/PDF، لازم تحفظ الملفين كنسختين الأول (القسم اللي تحت).</p>
+<h2 style="margin-top:18px">مقارنة بين نسختين محفوظتين</h2>
+{% if live %}
+<div class="notice ok">
+  مقارنة مباشرة: <b>{{ old_name }}</b> (قديم) مقابل <b>{{ new_name }}</b> (جديد).
+  مفيش أي حاجة اتخزنت. عشان تصدّر النتيجة Excel/PDF، احفظ الملفين كنسختين من الشاشة اللي تحت.
+</div>
+<div class="toolbar" style="gap:8px; flex-wrap:wrap">
+  <strong>نتيجة المقارنة المباشرة:</strong>
+  <span class="muted">{{ old_name }} (قديم) مقابل {{ new_name }} (جديد) — مفيش أي حاجة اتخزنت</span>
+  <a class="btn small" href="{{ url_for('differences.live_export', fmt='xlsx', token=live_token) }}">Excel (الفرق بس)</a>
+  <a class="btn small" href="{{ url_for('differences.live_export', fmt='pdf', token=live_token) }}">PDF (الفرق بس)</a>
+  <a class="btn small" href="{{ url_for('differences.live_print', token=live_token) }}" target="_blank">طباعة (الفرق بس)</a>
+  {% if show_all %}
+    <a class="btn ghost small" href="{{ url_for('differences.live_view', token=live_token, all='0') }}">اعرض الفروق بس</a>
+  {% else %}
+    <a class="btn ghost small" href="{{ url_for('differences.live_view', token=live_token, all='1') }}">اعرض كل الموظفين</a>
+  {% endif %}
+</div>
+{% endif %}
+<form method="get" class="toolbar">
+  <div class="field"><label>قديم</label>
+    <select name="old" title="الملف التجميعي القديم">{% for b in batches %}
+      <option value="{{ b.batch_id }}" {{ 'selected' if old_batch == b.batch_id }}>{{ b.name or b.batch_id }} — {{ b.c|ar }} صف — {{ b.t|ltr }}</option>
+    {% endfor %}</select></div>
+  <div class="field"><label>جديد</label>
+    <select name="new" title="الملف التجميعي الجديد">{% for b in batches %}
+      <option value="{{ b.batch_id }}" {{ 'selected' if new_batch == b.batch_id }}>{{ b.name or b.batch_id }} — {{ b.c|ar }} صف — {{ b.t|ltr }}</option>
+    {% endfor %}</select></div>
+  <button class="btn">اعرض الفرق</button>
+  {% if old_batch and new_batch %}
+  <a class="btn ghost" href="{{ request.path }}?old={{ old_batch }}&new={{ new_batch }}&fmt=xlsx">Excel</a>
+  <a class="btn ghost" href="{{ request.path }}?old={{ old_batch }}&new={{ new_batch }}&fmt=pdf">PDF</a>
+  <a class="btn ghost" href="{{ url_for('differences.compare_print', old=old_batch, new=new_batch) }}" target="_blank">طباعة</a>
+  {% endif %}
+  <a class="btn ghost" href="{{ url_for('differences.index') }}">مراجعة المتغيرات</a>
+</form>
+{% if rows %}
+<p class="muted">الموظفون {{ totals.employees }} · فيهم فرق {{ totals.changed }} · الأعمدة المقارنة {{ totals.fields }}</p>
+<div class="table-wrap" style="max-height:70vh">
+<table>
+  <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>الحالة</th>
+    {% for field in fields %}<th>{{ field }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td class="ltr">{{ row.employee_code }}</td>
+      <td>{{ row.name }}</td>
+      <td>{% if row.side == 'جديد' %}<span class="badge ok">جديد</span>{% else %}<span class="badge special">قديم</span>{% endif %}</td>
+      {% for field in fields %}
+        {% set value = row['values'].get(field) or 0 %}
+        {% set diff = row['differences'].get(field) or 0 %}
+        <td{% if row.side == 'جديد' and diff %} title="الفرق {{ '%+.2f'|format(diff) }}"{% endif %}>{{ '%g'|format(value) }}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">اختار دفعتين من التجميعي لعرض الفرق.</p>
+{% endif %}
+{% endblock %}

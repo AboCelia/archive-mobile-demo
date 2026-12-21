@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}بلوغ سن المعاش{% endblock %}
+{% block content %}
+<h1>بلوغ سن المعاش</h1>
+
+<div class="notice">
+  السن والتاريخ محسوبين من <b>تاريخ الميلاد</b> وقت فتح الشاشة، مش من أعمدة محفوظة.
+  القاعدة المطبقة: <b>{{ rule_text }}</b>.
+  <br>لكل موظف بيظهر تاريخ المعاش، <b>السن المستخدم</b>، و<b>المرحلة</b> اللي جابته —
+  عشان أي تاريخ تقدر تتتبعه مش تتجادل فيه. السن المكتوب برضه هو سنه النهارده.
+  <br>الفلتر الافتراضي «لحد شهر معيّن» بيجيب كل اللي بلغوا أو هيبلغوا لحد آخر الشهر المختار.
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ totals.shown|ar }}</div><div class="lbl">معروض الآن</div></div>
+  <div class="stat"><div class="num">{{ totals.reached|ar }}</div><div class="lbl">بلغ سن المعاش بالفعل</div></div>
+  <div class="stat"><div class="num">{{ totals.next12|ar }}</div><div class="lbl">هيبلغ خلال 12 شهر</div></div>
+  <div class="stat"><div class="num">{{ totals.missing|ar }}</div><div class="lbl">بلا تاريخ ميلاد</div></div>
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>من تاريخ</label>
+      <input type="text" data-date name="from_date" value="{{ from_text|day }}"
+             placeholder="يوم/شهر/سنة"></div>
+    <div class="field"><label>إلى تاريخ</label>
+      <input type="text" data-date name="to_date" value="{{ to_text|day }}"
+             placeholder="يوم/شهر/سنة"></div>
+    <button class="btn">تطبيق</button> <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+    <span class="muted">اكتب التاريخين (يوم/شهر/سنة) — الحساب على تاريخ بلوغ السن نفسه.
+      من غير تاريخين بتشوف الكل.</span>
+  </form>
+  <p class="muted">الفترة المطبقة: {{ period_label }} · النهارده {{ today }}</p>
+  <div class="toolbar">
+    <a class="btn ghost" href="{{ url_for('lifecycle.retirement_xlsx', period=period, year=year, month=month, months=months, from_date=from_text, to_date=to_text) }}">تصدير Excel</a>
+    <a class="btn ghost" href="{{ url_for('lifecycle.retirement_pdf', period=period, year=year, month=month, months=months, from_date=from_text, to_date=to_text) }}">تصدير PDF</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>رقم الأداء</th><th>الاسم</th><th>الإدارة</th><th>المنطقة</th>
+        <th>تاريخ الميلاد</th><th>تاريخ المعاش</th><th>السن المستخدم</th><th>المرحلة</th>
+        <th>السن الآن</th><th>الأيام المتبقية</th><th>الحالة</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.code }}</td>
+          <td>{{ r.name }}</td>
+          <td>{{ r.department }}</td>
+          <td>{{ r.region }}</td>
+          <td>{{ r.birth_date|day|ltr }}</td>
+          <td>{{ r.date_text|day|ltr }}</td>
+          <td>{{ r.age }}</td>
+          <td class="muted">{{ r.stage }}</td>
+          <td>{{ r.age_text }}</td>
+          <td>{{ r.days }}</td>
+          <td>{% if r.days <= 0 %}<span class="badge special">بلغ سن المعاش</span>
+              {% elif r.days <= 366 %}<span class="badge no">قريب</span>
+              {% else %}<span class="badge ok">بعيد</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="muted">مفيش موظفين مطابقين للفترة دي.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if totals.missing %}
+<div class="card">
+  <h2 style="margin-top:0">بلا تاريخ ميلاد ({{ totals.missing|ar }})</h2>
+  <p class="muted">دول مش ممكن يتحسب لهم سن، وسجلاتهم باقية في القاعدة (عشان منطقتهم)،
+     بس مش بيدخلوا الشاشة دي ومش بيتحسبوا في الجدول — عشان الشاشة تفضل خفيفة.</p>
+  <a class="btn ghost" href="{{ url_for('lifecycle.retirement_missing') }}">اعرض القايمة ({{ totals.missing|ar }})</a>
+</div>
+{% endif %}
+{% endblock %}

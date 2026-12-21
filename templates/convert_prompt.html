@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}تحويل المعاملة لقرار{% endblock %}
+{% block content %}
+<div class="compact">
+<h1>المعاملة اتحفظت — تحوّلها لقرار؟</h1>
+<div class="card">
+  <p>
+    السجل ده بقى فيه رقم قرار <b>{{ row.decision_no }}</b>:
+    {{ row.subject or '—' }} — {{ row.name or '' }} ({{ row.code or '—' }})
+    {% if row.from_date %} · من {{ row.from_date|day }}{% endif %}
+    {% if row.end_date %} · إلى {{ row.end_date|day }}{% endif %}
+  </p>
+  <p class="muted">الافتراضي إنها تفضل معاملة زي ما هي. التحويل بيعمل قرار مربوط بالمعاملة،
+    وتقدر تفتح كل واحد من التاني.</p>
+  <form method="post" class="toolbar" style="margin:0">
+    <button class="btn" name="choice" value="convert">حوّلها لقرار</button>
+    <button class="btn ghost" name="choice" value="keep">سيبها معاملة</button>
+  </form>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}مقارنة ملفين{% endblock %}
+{% block content %}
+<h1>مقارنة ملفين</h1>
+<div class="notice">
+  ترفع الملف القديم والملف الجديد — تفريغي، تجميعي، أو أي ملف Excel/CSV — وتشوف
+  <strong>الصفوف اللي اتضافت</strong> و<strong>اللي اتشالت</strong> و<strong>الخلايا اللي اتغيّرت</strong>
+  بالقيمة القديمة والجديدة.
+  <br>رقم الموظف والاسم بيتنقلوا للصفوف اللي تحتهم فاضية قبل المقارنة، فالملفات اللي فيها رقم الموظف
+  في أول صف بس بتتقابل صح.
+</div>
+
+<div class="card">
+  <form method="post" enctype="multipart/form-data" class="toolbar">
+    <div class="field" style="flex:1"><label>الملف القديم</label>
+      <input type="file" name="old_file" accept=".xlsx,.csv" required></div>
+    <div class="field" style="flex:1"><label>الملف الجديد</label>
+      <input type="file" name="new_file" accept=".xlsx,.csv" required></div>
+    {% if key_picks %}
+    <div class="field" style="flex:2"><label>مفتاح المقارنة (اختياري — اختار أكتر من عمود بـCtrl)</label>
+      <select name="key" multiple size="4">
+        {% for column in key_picks %}
+          <option value="{{ column }}" {{ 'selected' if column in chosen }}>{{ column }}</option>
+        {% endfor %}
+      </select></div>
+    {% endif %}
+    <button class="btn">قارن</button>
+  </form>
+  <p class="muted">الأعمدة المتاحة في الملف: {{ key_picks|length if key_picks else 0 }}.
+    لو ما اخترتش مفتاح، النظام بيختار لوحده.</p>
+</div>
+
+{% if error %}<div class="card"><div class="flash error">{{ error }}</div></div>{% endif %}
+
+{% if result %}
+<div class="stats">
+  <div class="stat"><div class="num">{{ result.totals.old|ar }}</div><div class="lbl">صفوف في القديم</div></div>
+  <div class="stat"><div class="num">{{ result.totals.new|ar }}</div><div class="lbl">صفوف في الجديد</div></div>
+  <div class="stat"><div class="num">{{ result.totals.added|ar }}</div><div class="lbl">صف اتضاف</div></div>
+  <div class="stat"><div class="num">{{ result.totals.removed|ar }}</div><div class="lbl">صف اتشال</div></div>
+  <div class="stat"><div class="num">{{ result.totals.changed|ar }}</div><div class="lbl">صف فيه تغيير</div></div>
+</div>
+<p class="muted">المفتاح المستخدم: {{ result.key|join(' + ') }} —
+  اتطابق {{ result.matched_keys }} مفتاح من {{ result.old_keys }} في القديم و{{ result.new_keys }} في الجديد
+  · مفاتيح في القديم بس: {{ result.unmatched_old }} · في الجديد بس: {{ result.unmatched_new }}.
+  {% if result.duplicate_keys %}
+  <br><strong>المفتاح مش فريد:</strong> {{ result.duplicate_keys }} مفتاح ليه أكتر من صف،
+  فالمقارنة بتم صف بصف جوه كل مفتاح بنفس الترتيب.
+  {% endif %}
+  {% if result.skipped_old or result.skipped_new %}
+  <br><strong>صفوف من غير مفتاح:</strong> {{ result.skipped_old }} في القديم، {{ result.skipped_new }} في الجديد —
+  دي مش بتتقارن. اختار عمود مفتاح فيه قيمة لكل صف.
+  {% endif %}
+</p>
+{% if token %}
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('compare_files.export', token=token, fmt='xlsx') }}">تصدير Excel</a>
+  <a class="btn ghost" href="{{ url_for('compare_files.export', token=token, fmt='pdf') }}">تصدير PDF</a>
+  <a class="btn ghost" href="{{ url_for('compare_files.print_view', token=token) }}" target="_blank">طباعة</a>
+  <span class="muted">الملف بيطلع بنفس التنسيق: عربي من اليمين، وأرقام عربية-هندية، وتواريخ يوم/شهر/سنة.</span>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">صفوف اتضافت ({{ result.added|length }})</h2>
+  {% if result.added %}
+  <div class="table-wrap" style="max-height:40vh">
+  <table>
+    <thead><tr><th>المفتاح</th>{% for column in result.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for item in result.added %}
+      <tr><td class="ltr">{{ item.key|join(' · ') }}</td>
+        {% for column in result.columns %}<td>{{ item.row.get(column, '') }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">مفيش صفوف اتضافت.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">صفوف اتشالت ({{ result.removed|length }})</h2>
+  {% if result.removed %}
+  <div class="table-wrap" style="max-height:40vh">
+  <table>
+    <thead><tr><th>المفتاح</th>{% for column in result.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for item in result.removed %}
+      <tr><td class="ltr">{{ item.key|join(' · ') }}</td>
+        {% for column in result.columns %}<td>{{ item.row.get(column, '') }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">مفيش صفوف اتشالت.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">خلايا اتغيّرت ({{ result.changed|length }} صف)</h2>
+  {% if result.changed %}
+  <div class="table-wrap" style="max-height:55vh">
+  <table>
+    <thead><tr><th>المفتاح</th><th>العمود</th><th>قديم</th><th>جديد</th></tr></thead>
+    <tbody>
+    {% for item in result.changed %}
+      {% for cell in item.cells %}
+      <tr>
+        {% if loop.first %}<td class="ltr" rowspan="{{ item.cells|length }}">{{ item.key|join(' · ') }}</td>{% endif %}
+        <td>{{ cell.column }}</td><td>{{ cell.old }}</td><td><strong>{{ cell.new }}</strong></td>
+      </tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">مفيش خلايا اتغيّرت.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

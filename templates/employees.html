@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}الموظفون{% endblock %}
+{% block content %}
+<h1>الموظفون <span class="muted">({{ total }} موظف{{ ' — بالسجلات البديلة' if include_placeholders }})</span></h1>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:2">
+      <label>بحث</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="بحث عام: الاسم / رقم الأداء / الرقم القومي / الموبايل">
+    </div>
+    <div class="field"><label>رقم الأداء</label>
+      <input type="text" name="s_code" value="{{ s_code or '' }}" class="ltr" placeholder="رقم الأداء"></div>
+    <div class="field"><label>الاسم</label>
+      <input type="text" name="s_name" value="{{ s_name or '' }}" placeholder="جزء من الاسم"></div>
+    <div class="field">
+      <label>المنطقة</label>
+      <select name="region">
+        <option value="">الكل</option>
+        {% for r in regions %}<option value="{{ r.region }}" {{ 'selected' if r.region == region }}>{{ r.region }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>الإدارة (التبعية الفنية)</label>
+      <select name="admin">
+        <option value="">الكل</option>
+        {% for a in admins %}{% if a.a %}
+          <option value="{{ a.a }}" {{ 'selected' if a.a == admin }}>{{ a.a }} ({{ a.c }})</option>
+        {% else %}
+          <option value="{{ no_admin }}" {{ 'selected' if admin == no_admin }}>بدون تبعية ({{ a.c }})</option>
+        {% endif %}{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>القسم</label>
+      <select name="department">
+        <option value="">الكل</option>
+        {% for d in departments %}<option value="{{ d.department }}" {{ 'selected' if d.department == department }}>{{ d.department }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn">بحث</button> <a class="btn ghost" href="{{ request.path }}">بحث جديد</a>
+    {% if can_edit %}<a class="btn gold" href="{{ url_for('employees.form_view') }}">+ موظف جديد</a>{% endif %}
+    {% if can_modify %}
+    <a class="btn ghost" href="{{ url_for('employees.export_xlsx', q=q, region=region, department=department, admin=admin, placeholders='1' if include_placeholders else '0') }}">Excel</a>
+    <a class="btn ghost" href="{{ url_for('employees.export_pdf', q=q, region=region, department=department, admin=admin, placeholders='1' if include_placeholders else '0') }}">PDF</a>
+    <a class="btn ghost" href="{{ url_for('employees.template_xlsx') }}">نموذج استيراد</a>
+    {% endif %}
+    <a class="btn ghost" href="{{ url_for('employees.list_view', q=q, region=region, department=department, placeholders='1' if not include_placeholders else '0') }}">
+      {{ 'اعرض السجلات البديلة' if not include_placeholders else 'اخفِ السجلات البديلة' }}
+      ({{ placeholders_count }})</a>
+    <a class="btn ghost" href="{{ url_for('employees.placeholders') }}">مراجعة السجلات البديلة</a>
+    <a class="btn ghost" href="{{ url_for('employees.terminated') }}">منتهية خدمتهم</a>
+    <a class="btn ghost" href="{{ url_for('employees.variable_types') }}">أنواع المتغيرات</a>
+  </form>
+
+  {% if can_modify %}<p class="muted">الاستيراد بقى في مكان واحد: <a href="{{ url_for('import_center.index') }}">شاشة الاستيراد</a>.</p>{% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>القسم</th><th>الوظيفة</th>
+            <th>الوظائف</th><th>بداية الخبرة</th><th>آخر ترقية</th>{% if not is_viewer %}<th>الموبايل</th>{% endif %}<th></th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.code }}</td>
+          <td>{% if not r.active %}<span class="badge no">منتهي الخدمة</span> {% endif %}<a href="{{ url_for('employees.view_view', emp_id=r.id) }}">{{ r.name }}</a>
+            {% if r.is_placeholder %}<span class="badge special" title="سجل بديل: مش موظف حقيقي">بديل</span>{% endif %}</td>
+          <td>{{ r.region or '' }}</td><td>{{ r.department or '' }}</td><td>{{ r.job_title or '' }}</td>
+          <td>{{ r.job_code_title or '' }}</td>
+          <td>{{ r.experience_start or '' }}{% if r.experience_start_adjusted and r.experience_start_adjusted != r.experience_start %}
+              <div class="muted" style="font-size:12px">معدّلة: <span class="ltr">{{ r.experience_start_adjusted }}</span></div>{% endif %}</td>
+          <td>{{ r.last_promotion_date or '' }}</td>{% if not is_viewer %}<td>{{ r.mobile or '' }}</td>{% endif %}
+          <td><a class="btn small ghost" href="{{ url_for('employees.cv_view', key=r.code) }}">CV</a>
+            {% if can_modify %}<a class="btn small" href="{{ url_for('employees.form_view', emp_id=r.id) }}">تعديل</a>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="muted">لا يوجد موظفون مطابقون. يمكنك إضافة موظف أو استيراد ملف Excel.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a class="btn small ghost" href="{{ url_for('employees.list_view', q=q, region=region, department=department, admin=admin, page=page-1) }}">السابق</a>{% endif %}
+    <span class="muted">صفحة {{ page }} من {{ pages }}</span>
+    {% if page < pages %}<a class="btn small ghost" href="{{ url_for('employees.list_view', q=q, region=region, department=department, admin=admin, page=page+1) }}">التالي</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

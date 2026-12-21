@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}نتيجة النسخة الاحتياطية{% endblock %}
+{% block content %}
+<h1>نتيجة النسخة الاحتياطية</h1>
+<div class="card">
+  {% if report.ok %}
+  <div class="stats">
+    <div class="stat"><div class="num">{{ report.copied|ar }}</div><div class="lbl">مرفق اتضاف</div></div>
+    <div class="stat"><div class="num">{{ report.skipped|ar }}</div><div class="lbl">موجود بالفعل</div></div>
+    <div class="stat"><div class="num">{{ report.failed|ar }}</div><div class="lbl">فشل</div></div>
+    <div class="stat"><div class="num">{{ report.seconds|round(1)|ar }}</div><div class="lbl">ثانية</div></div>
+  </div>
+  {% endif %}
+  <ul>
+    {% for line in lines %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  {% if report.ok %}
+  <p class="muted">
+    نسخة البيانات: <span class="ltr">{{ report.db_path }}</span><br>
+    المرفقات في: <span class="ltr">{{ report.files_dest }}</span>
+  </p>
+  {% endif %}
+  <a class="btn" href="{{ url_for('settings') }}">رجوع للإعدادات</a>
+</div>
+{% endblock %}

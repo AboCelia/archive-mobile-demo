@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}الصيانة والتنظيف{% endblock %}
+{% block content %}
+<h1>الصيانة والتنظيف</h1>
+
+<div class="notice">
+  الشاشة دي بتعرض حجم كل حاجة جوه البرنامج، وتسمح بحذف <b>النسخ الاحتياطية القديمة</b> و<b>ملفات
+  الاستيراد المؤقتة</b> بس. <b>قاعدة البيانات والمرفقات وصور الموظفين ممنوعة</b> — بتتعرض للعرض
+  والتحذير، ومفيش أي زر بيوصلها. وأي حذف بيتطلب تأكيدك، وبياخد نسخة احتياطية قبله.
+</div>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ total|size }}</div><div class="lbl">إجمالي اللي البرنامج شاغله</div></div>
+    <div class="stat"><div class="num">{{ backups_bytes|size }}</div><div class="lbl">نسخ احتياطية</div></div>
+    <div class="stat"><div class="num">{{ imports_bytes|size }}</div><div class="lbl">ملفات استيراد قديمة</div></div>
+  </div>
+  <p class="muted">
+    الأحجام دي مجموع أحجام الملفات نفسها. المساحة اللي ويندوز بيعرضها في المستكشف بتكون
+    أكبر لما الملفات صغيرة وكتير، لأن كل ملف بياخد ٤ كيلو على القرص على الأقل.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المكان</th><th>الحجم</th><th>عدد الملفات</th><th>المسار</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td>{{ item.label }}</td>
+          <td class="ltr">{{ item.bytes|size }}</td>
+          <td>{{ item.files|ar }}</td>
+          <td class="ltr" style="font-size:11px;direction:ltr">{{ item.path }}</td>
+          <td>
+            {% if item.protected %}<span class="badge no">ممنوع يتلمس</span>
+              <span class="muted">{{ item.note }}</span>
+            {% else %}<span class="badge ok">ينفع يتنضف</span>
+              <span class="muted">{{ item.note }}</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">النسخ الاحتياطية <span class="muted">(للعرض بس)</span></h2>
+  <p class="muted">
+    النسخة التلقائية: {{ 'مفعّلة' if status.enabled else 'مقفولة' }}
+    {% if status.enabled %}— الساعة {{ status.settings.time }}{% endif %}
+    · آخر نسخة: <span class="ltr">{{ status.last_text }}</span>
+    {% if status.enabled %}· الجاية: <span class="ltr">{{ status.next_text }}</span>{% endif %}
+    {% if status.warn %}<br><span class="badge no">{{ status.warn }}</span>{% endif %}
+  </p>
+  <p class="badge ok" style="display:block">
+    البرنامج ما بيمسحش أي نسخة — لا تلقائي ولا من الشاشة. القديم إنت اللي بتمسحه بإيدك من المجلد.
+  </p>
+  <p class="muted">مجلد النسخ: <span class="ltr">{{ dest }}</span></p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المجلد</th><th>عدد النسخ</th><th>أحدث نسخة</th></tr></thead>
+      <tbody>
+        <tr><td>بيانات (اليومية)</td><td>{{ backups|length|ar }}</td>
+          <td class="ltr">{{ backups[0].name if backups else '—' }}</td></tr>
+        <tr><td>بيانات-العمليات (قبل استيراد/حذف/اعتماد)</td><td>{{ actions|length|ar }}</td>
+          <td class="ltr">{{ actions[0].name if actions else '—' }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  {% if backups %}
+  <p class="muted" style="margin-top:8px">آخر نسخ يومية:</p>
+  <div class="table-wrap" style="max-height:26vh">
+    <table>
+      <thead><tr><th>النسخة</th><th>الحجم</th><th>التاريخ</th></tr></thead>
+      <tbody>
+      {% for row in backups[:10] %}
+        <tr><td class="ltr">{{ row.name }}</td><td class="ltr">{{ row.size|size }}</td>
+            <td class="ltr">{{ row.when }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if fallback %}
+  <p class="muted" style="margin-top:12px">
+    فيه {{ fallback|length|ar }} نسخة مؤقتة جوه البرنامج ({{ fallback_bytes|size }}) —
+    نسخ اتعملت وقت ما مجلد النسخة كان مش موصول.
+  </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">ملفات الاستيراد المؤقتة</h2>
+  <p class="muted">
+    كل استيراد بيحفظ ملفه في <code>data/imports</code> لحظة القراءة، والاستيراد الناجح بيمسحه.
+    اللي بيفضل هنا بقايا — آمنة للحذف لأن البيانات نفسها اتخزنت في القاعدة.
+  </p>
+  <form method="get" class="toolbar">
+    <div class="field"><label>أقدم من (ساعة)</label>
+      <input type="number" name="hours" min="1" max="720" value="{{ hours }}" dir="ltr"></div>
+    <button class="btn ghost">اعرض</button>
+  </form>
+  {% if imports %}
+  <div class="table-wrap" style="max-height:32vh">
+    <table>
+      <thead><tr><th>الملف</th><th>الحجم</th><th>التاريخ</th></tr></thead>
+      <tbody>
+      {% for row in imports %}
+        <tr><td class="ltr">{{ row.name }}</td><td class="ltr">{{ row.size|size }}</td>
+            <td class="ltr">{{ row.when }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="{{ url_for('maintenance.clean_imports') }}" class="toolbar"
+        style="margin-top:10px">
+    <input type="hidden" name="hours" value="{{ hours }}">
+    <div class="field"><label><input type="checkbox" name="confirm" value="1"> أوافق على حذف الملفات دي</label></div>
+    <button class="btn">امسح {{ imports|length|ar }} ملف ({{ imports_bytes|size }})</button>
+  </form>
+  {% else %}
+  <p class="muted">مفيش ملفات أقدم من {{ hours }} ساعة.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">ممنوع يتلمس</h2>
+  <ul class="muted">
+    <li><code class="ltr">{{ db_path }}</code> — كل بيانات العمل.</li>
+    <li><code class="ltr">{{ files_root }}</code> — المرفقات المرتبطة بالسجلات.</li>
+    <li>مجلد صور الموظفين — صور الموظفين نفسها.</li>
+  </ul>
+  <p class="muted">
+    قبل أي تنضيف كبير: خُد نسخة على فلاشة الأول من صفحة الإعدادات.
+  </p>
+</div>
+{% endblock %}

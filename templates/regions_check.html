@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}مطابقة المناطق{% endblock %}
+{% block content %}
+<h1>مطابقة المناطق مع بيانات العاملين</h1>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ data.summary.employee_regions|ar }}</div><div class="lbl">منطقة في بيانات العاملين</div></div>
+  <div class="stat"><div class="num">{{ data.summary.listed|ar }}</div><div class="lbl">في قائمة المناطق</div></div>
+  <div class="stat"><div class="num">{{ data.summary.missing|ar }}</div><div class="lbl">ناقصة من القائمة</div></div>
+  <div class="stat"><div class="num">{{ data.summary.unused|ar }}</div><div class="lbl">في القائمة ومحدش بيستخدمها</div></div>
+</div>
+
+<div class="notice">
+  الأسماء بتتقارن بعد توحيد الشكل (مسافات، همزات، تاء مربوطة، ياء، تطويل) للتنبيه بس.
+  مفيش دمج ولا حذف تلقائي، ومفيش حذف للمناطق من الشاشة دي خالص.
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">مناطق العاملين (بالعدد)</h2>
+  <div class="toolbar">
+    {% if can_edit and data.summary.missing %}
+    <form method="post" action="{{ url_for('regions_check.add_missing') }}">
+      <button class="btn gold">أضف الناقص من بيانات العاملين ({{ data.summary.missing }})</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المنطقة في بيانات العاملين</th><th>عدد الموظفين</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for row in data.employees %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.c }}</td>
+          <td>{% if row.in_list %}<span class="badge ok">موجودة في القائمة</span>
+              {% elif row.variant_of_list %}<span class="badge special">ناقصة — لكن فيه اسم قريب منها في القائمة</span>
+              {% else %}<span class="badge no">ناقصة من القائمة</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">مفيش مناطق مسجَّلة للموظفين.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">في القائمة ومحدش بيستخدمها ({{ data.summary.unused }})</h2>
+  <p class="muted">مش هتتحذف. لو هي مجرد اختلاف رسم عن اسم مستخدم، عدّلها بنفسك من شاشة المناطق.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الاسم في القائمة</th><th>سجلات بتستخدمه</th><th>الاسم المستخدم فعلاً</th></tr></thead>
+      <tbody>
+      {% for row in data.unused %}
+        <tr><td>{{ row.name }}</td><td>{{ row.references }}</td>
+          <td>{% if row.variant_of %}<span class="badge special">{{ row.variant_of }}</span>
+              {% else %}<span class="muted">—</span>{% endif %}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">كل الأسماء في القائمة مستخدمة.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if data.variants %}
+<div class="card">
+  <h2 style="margin-top:0">أسماء متشابهة ({{ data.variants|length }}) — للمراجعة بس</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>المجموعة</th><th>الأسماء</th></tr></thead>
+      <tbody>
+      {% for group in data.variants %}
+        <tr><td>{{ group.key }}</td>
+          <td>{% for item in group['items'] %}{{ item.name }} <span class="muted">({{ item.source }}{% if item.count is defined %} — {{ item.count }}{% endif %})</span>{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

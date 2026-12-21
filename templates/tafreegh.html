@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}استيراد التفريغي{% endblock %}
+{% block content %}
+<h1>استيراد التفريغي</h1>
+<div class="notice">
+  <b>البنية بتتعرّف من الملف لوحدها:</b> الاستيراد بيلاقي صف العناوين (اللي فيه «رقم الأداء»
+  وأرقام الأيام)، ويلاقي أعمدة الأيام من الصف نفسه، ويقرا صفوف البنود بأسمائها
+  (المأموريات، التصاريح، الإضافي، الدقائق) — مش بعدد ثابت ولا بترتيب ثابت.
+  <br>كل صف بند بيتسجل <b>برقم الأداء بتاع الموظف اللي فوقه</b>، فالمأموريات والتصاريح
+  والدقائق والإضافي بتاعت الموظف ده بتفضل تحت بعضها ومش بتتلخبط مع اللي بعده.
+  وكل قيمة تتخزن بتاريخ يومها، وكود يوم الموظف بيتخزن معاهم، فالتفريغي بيبقى
+  <b>لكل موظف في كل يوم</b> زي البيان اليومي.
+  <br>أي صف مش مفهوم أو بند مش معروف بيظهر في تقرير الاستيراد تحت بقيمه — ما بيتشالش في صمت.
+  <br>المقارنة بتستخدم <b>الدقائق</b> و<b>التصاريح</b> (دقائق التأخير + التصاريح × 120)؛
+  المأموريات والإضافي بيتعرضوا للمراجعة بس ومش داخلين في الرقم.
+  <br>الملف مافيهوش تاريخ، فالشهر بيتحدد من الشاشة.
+</div>
+
+<div class="card">
+  <form method="post" enctype="multipart/form-data" class="toolbar">
+    <div class="field"><label>الشهر اللي بيغطيه الملف</label>
+      <input type="month" name="work_month" value="{{ work_month }}" required></div>
+    <div class="field" style="flex:2"><label>ملف التفريغي (xlsx)</label>
+      <input type="file" name="file" accept=".xlsx" required></div>
+    <button class="btn">معاينة</button>
+  </form>
+</div>
+
+{% if preview %}
+{% set a = preview.analysis %}
+{% if preview.problems and preview.problems[0].fatal %}
+<div class="card">
+  <p class="badge no">{{ preview.problems[0].reason }}</p>
+</div>
+{% endif %}
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ a.summary.employees|ar }}</div><div class="lbl">موظف</div></div>
+    <div class="stat"><div class="num">{{ a.summary.codes|ar }}</div><div class="lbl">رقم أداء</div></div>
+    <div class="stat"><div class="num">{{ a.summary.held|ar }}</div><div class="lbl">موقوف للمراجعة</div></div>
+    <div class="stat"><div class="num">{{ a.summary.problems|ar }}</div><div class="lbl">صف مش مفهوم</div></div>
+  </div>
+  <p class="muted">
+    الشهر: {{ work_month }} ({{ preview.days_in_month }} يومًا). القيم بتتخزن بتاريخ اليوم،
+    ورقم الأداء بينزل من صف الموظف على البنود اللي تحته.
+  </p>
+  {% if preview.layout %}
+  {% set l = preview.layout %}
+  <h2 style="margin-top:14px">البنية اللي اتعرّفت عليها من الملف</h2>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th style="width:34%">صف العناوين</th>
+          <td>الصف {{ l.header_row|ar }}{% if l.header_row > 1 %}
+            (اتخطّى {{ (l.header_row - 1)|ar }} صف عنوان فوقه){% endif %}</td></tr>
+        <tr><th>أعمدة الأيام</th>
+          <td>{{ l.days|length|ar }} يومًا — من يوم {{ l.days.keys()|list|min|ar }}
+            إلى يوم {{ l.days.keys()|list|max|ar }}</td></tr>
+        <tr><th>عمود رقم الأداء</th>
+          <td>«{{ l.header_labels.code }}» (العمود {{ (l.code_col + 1)|ar }})</td></tr>
+        <tr><th>عمود الاسم</th>
+          <td>{% if l.name_col is not none %}«{{ l.header_labels.name }}»
+            (العمود {{ (l.name_col + 1)|ar }}){% else %}<span class="badge no">مش لاقيه</span>{% endif %}</td></tr>
+        <tr><th>عمود المسلسل</th>
+          <td>{% if l.serial_col is not none %}«{{ l.header_labels.serial }}»
+            (العمود {{ (l.serial_col + 1)|ar }}){% else %}مش موجود{% endif %}</td></tr>
+        <tr><th>صفوف البنود</th>
+          <td>{% if a.summary.labels %}{{ a.summary.labels|join('، ') }} — {{ a.summary.item_rows|ar }} صف
+            لـ{{ a.summary.employees|ar }} موظف{% else %}<span class="badge no">مفيش صفوف بنود في الملف</span>{% endif %}</td></tr>
+        <tr><th>أكواد الأيام</th>
+          <td>{{ a.summary.day_codes|ar }} كود مخزّن
+            {% if a.summary.unknown_codes %}— منها
+              <span class="badge no">{{ a.summary.unknown_codes|ar }} فيها «؟»</span>
+            {% else %}— مفيش كود فيه «؟»{% endif %}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if preview.outside %}
+  <p class="badge no">قيم في أيام مش موجودة في الشهر المختار ولم تُخزَّن:
+    {% for day, count in preview.outside.items()|sort %}{{ day|day }} ({{ count }}){% if not loop.last %}، {% endif %}{% endfor %}
+  </p>
+  {% endif %}
+</div>
+
+{% if a.holds %}
+<div class="card">
+  <h2 style="margin-top:0">موقوفون للمراجعة — مش داخلين المقارنة</h2>
+  <p class="muted">
+    كل واحد من دول ملفه ناقص أو فيه بند مكرر، فمينفعش يتحسب له رقم مقارنة من غير قرارك.
+    صفوفهم متخزنة برقم الأداء بتاعهم عشان تشوفهم، بس مش مغذية للمقارنة.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الصف</th><th>رقم الأداء</th><th>الاسم</th><th>البنود اللي في الملف</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for e in a.holds %}
+        <tr>
+          <td>{{ e.row }}</td><td>{{ e.code }}</td><td>{{ e.name }}</td>
+          <td>{% for item in e['items'] %}{{ item.label }} (صف {{ item.row }}){% if not loop.last %}، {% endif %}{% endfor %}</td>
+          <td>{{ e.hold_reason }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% for employee, diffs in preview.duplicates %}
+    {% for diff in diffs %}
+      {% if diff.differing %}
+      <p class="muted" style="margin-top:10px">
+        <b>{{ employee.code }} — {{ employee.name }}</b>: «{{ diff.label }}» مكرر في الصفوف
+        {{ diff.rows|join('، ') }}، والنسخ مختلفة في {{ diff.differing|length }} يوم:
+        {% for d in diff.differing[:10] %}يوم {{ d.day|day }} ({{ d['values']|join(' / ') }}){% if not loop.last %}، {% endif %}{% endfor %}
+        {% if diff.differing|length > 10 %}…{% endif %}
+      </p>
+      {% endif %}
+    {% endfor %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if preview.problems %}
+<div class="card">
+  <h2 style="margin-top:0">صفوف مش مفهومة (لم تُستخدم)</h2>
+  <div class="table-wrap" style="max-height:30vh">
+    <table>
+      <thead><tr><th>الصف</th><th>النص في الملف</th><th>قيم في الصف</th><th>السبب</th></tr></thead>
+      <tbody>
+      {% for p in preview.problems %}
+        <tr><td>{{ p.row }}</td><td>{{ p.label or '' }}</td>
+          <td>{{ p.get('values') or '—' }}</td>
+          <td>{{ p.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">المعاينة — رقم الأداء نازل على البنود</h2>
+  <div class="table-wrap" style="max-height:55vh">
+    <table>
+      <thead><tr><th>الصف</th><th>رقم الأداء</th><th>الاسم</th><th>أيام فيها قيم</th>
+        <th>أكواد الأيام</th>
+        <th>المأموريات</th><th>التصاريح</th><th>الإضافي</th><th>الدقائق</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for e in a.employees %}
+        <tr>
+          <td>{{ e.row }}</td>
+          <td>{{ e.code }}</td>
+          <td>{{ e.name }}</td>
+          <td>{{ e.days|length }}</td>
+          <td>{{ e.status_days }}
+            {%- if e.unknown_codes %} <span class="badge no">{{ e.unknown_codes }}</span>{% endif %}</td>
+          <td>{{ e.totals.get('missions', '—') }}</td>
+          <td>{{ e.totals.get('permits', '—') }}</td>
+          <td>{{ e.totals.get('overtime', '—') }}</td>
+          <td>{{ e.totals.get('minutes', '—') }}</td>
+          <td>{% if e.hold_reason %}<span class="badge no">موقوف</span>
+              {% else %}<span class="badge ok">يدخل المقارنة</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="muted">لم يُقرأ أي بند. تأكد أن أسماء البنود في الملف هي المأموريات / التصاريح / الإضافي / الدقائق.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">الأرقام دي مجموع الشهر لكل بند؛ التفصيل اليومي بيظهر في شاشة المقارنة.</p>
+  <form method="post" enctype="multipart/form-data" class="toolbar" style="margin-top:12px">
+    <input type="hidden" name="confirm" value="1">
+    <input type="hidden" name="work_month" value="{{ work_month }}">
+    <div class="field" style="flex:2"><label>نفس الملف للتأكيد</label>
+      <input type="file" name="file" accept=".xlsx" required></div>
+    <button class="btn gold">حفظ تفريغي {{ work_month }}</button>
+  </form>
+</div>
+{% endif %}
+
+{% if stored %}
+<div class="card">
+  <h2 style="margin-top:0">تفريغي محفوظ</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الشهر</th><th>الملف</th><th>قيم</th><th>موظفون</th>
+        <th>موقوف</th><th>صفوف مش مفهومة</th><th>تاريخ الاستيراد</th></tr></thead>
+      <tbody>
+      {% for s in stored %}
+        <tr><td>{{ s.work_month }}</td><td>{{ s.file_name }}</td><td>{{ s.rows }}</td>
+          <td>{{ s.employees }}</td><td>{{ s.held }}</td><td>{{ s.problems }}</td>
+          <td>{{ s.imported_at|day }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

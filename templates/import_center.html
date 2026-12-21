@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}الاستيراد{% endblock %}
+{% block content %}
+<h1>الاستيراد</h1>
+<div class="notice">
+  كل أنواع الاستيراد في مكان واحد. كل نوع بيحفظ بنفس طريقته وتقريره زي ما هو:
+  كام صف اتقرأ، كام اتضاف، كام اتخطى وليه.
+</div>
+
+{% for item in types %}
+<div class="card">
+  <h2 style="margin-top:0">{{ item.title }}</h2>
+  <p class="muted" style="margin-top:0">{{ item.hint }}</p>
+  {% if item.link %}
+  <a class="btn ghost" href="{{ url_for(item.action, **item.link_args) }}">افتح شاشة الاستيراد</a>
+  {% else %}
+  <form method="post" action="{{ url_for(item.action) }}" enctype="multipart/form-data" class="toolbar">
+    {% for field in item.fields %}
+    <div class="field" style="flex:1">
+      <label>{{ field.label }}</label>
+      {% if field.type == 'file' %}
+      <input type="file" name="{{ field.name }}" accept="{{ field.accept }}"
+             {% if field.required %}required{% endif %}>
+      {% elif field.type == 'month' %}
+      <input type="month" name="{{ field.name }}">
+      {% else %}
+      <input type="text" name="{{ field.name }}" placeholder="{{ field.placeholder|default('') }}">
+      {% endif %}
+    </div>
+    {% endfor %}
+    <button class="btn">استيراد</button>
+  </form>
+  {% endif %}
+  {% set rows = batches.get(item.key) if batches else None %}
+  {% if rows %}
+  <div class="table-wrap" style="margin-top:10px">
+    <table>
+      <thead><tr><th>الدفعة</th><th>الفترة</th><th>الصفوف</th><th>الاستيراد</th>
+        <th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody>
+      {% for b in rows %}
+        <tr>
+          <td>{{ b.title }}{% if b.file %}<br><span class="muted" style="font-size:11px">{{ b.file }}</span>{% endif %}</td>
+          <td class="ltr">{{ b.period or '—' }}</td>
+          <td class="ltr">{{ b.rows|ar }}</td>
+          <td>{{ b.imported_at }}{% if b.imported_by %}<br><span class="muted" style="font-size:11px">{{ b.imported_by }}</span>{% endif %}</td>
+          <td>{% if b.approved %}<span class="badge ok">معتمدة</span>
+              {% if b.approved_at %}<br><span class="muted" style="font-size:11px">{{ b.approved_at }} — {{ b.approved_by }}</span>{% endif %}
+              {% else %}<span class="badge no">غير معتمدة</span>{% endif %}</td>
+          <td>
+            <a class="btn small ghost" href="{{ b.review_url }}">مراجعة</a>
+            {% if b.approved %}
+              <form method="post" action="{{ b.unapprove_url }}" style="display:inline">
+                <button class="btn small grey">إلغاء الاعتماد</button></form>
+            {% else %}
+              <form method="post" action="{{ b.approve_url }}" style="display:inline">
+                <button class="btn small">اعتماد</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<div class="card">
+  <h2 style="margin-top:0">استيراد في مكانه</h2>
+  <ul>
+    {% for item in leftovers %}
+    <li><a href="{{ url_for(item.endpoint) }}">{{ item.title }}</a> — <span class="muted">{{ item.hint }}</span></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

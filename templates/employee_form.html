@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ 'تعديل موظف' if row else 'موظف جديد' }}{% endblock %}
+{% block content %}
+<h1>{{ 'تعديل بيانات: ' + row.name if row else 'إضافة موظف جديد' }}</h1>
+
+<form method="post" class="card">
+  {% for group in groups %}
+  <div class="section">
+    <h3>{{ group }}</h3>
+    <div class="grid three">
+      {% for name, label, kind, g in fields %}
+        {% if g == group %}
+        <div>
+          <label>{{ label }}</label>
+          {% if kind == 'textarea' %}
+            <textarea name="{{ name }}">{{ row[name] if row and row[name] is not none else '' }}</textarea>
+          {% elif kind == 'date' %}
+            <input type="text" data-date name="{{ name }}" value="{{ row[name] if row and row[name] is not none else ''|day }}">
+          {% elif kind == 'number' %}
+            <input type="number" name="{{ name }}" value="{{ row[name] if row and row[name] is not none else '' }}">
+          {% elif name == 'job_code_title' %}
+            <input type="text" name="{{ name }}" list="job-list"
+                   value="{{ row[name] if row and row[name] is not none else '' }}">
+          {% elif name == 'region' %}
+            <input type="text" name="{{ name }}" list="region-list"
+                   value="{{ row[name] if row and row[name] is not none else '' }}">
+          {% elif name == 'department' %}
+            <input type="text" name="{{ name }}" list="dept-list"
+                   value="{{ row[name] if row and row[name] is not none else '' }}">
+          {% else %}
+            <input type="text" name="{{ name }}" value="{{ row[name] if row and row[name] is not none else '' }}">
+          {% endif %}
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <datalist id="job-list">
+    {% for j in options.job_codes %}<option value="{{ j.title }}">{{ j.years_required }} سنة — {{ j.next_title }}</option>{% endfor %}
+  </datalist>
+  <datalist id="region-list">
+    {% for r in options.regions %}<option value="{{ r }}">{% endfor %}
+  </datalist>
+  <datalist id="dept-list">
+    {% for d in options.departments %}<option value="{{ d }}">{% endfor %}
+  </datalist>
+
+  <div class="toolbar">
+    <button class="btn">حفظ</button>
+    <a class="btn ghost" href="{{ url_for('employees.list_view') }}">رجوع للقائمة</a>
+    {% if row %}
+    <a class="btn ghost" href="{{ url_for('employees.view_view', emp_id=row.id) }}">ملف الموظف</a>
+    {% endif %}
+  </div>
+  <p class="muted">اختيار «الوظائف» من القائمة يحدد عدد سنين الترقية والوظيفة المرشح عليها تلقائيًا في حساب الترقيات.</p>
+</form>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}معاينة استيراد الحافز{% endblock %}
+{% block content %}
+<h1>معاينة استيراد الحافز</h1>
+<div class="notice">
+  المفتاح هو <b>رقم الحافز + شهر الحافز</b>: الجديد بيتضاف، والموجود بنفس القيمة بيتخطى،
+  والموجود بقيمة مختلفة بيتحدث في نفس الصف — مفيش صف تاني لنفس الموظف في نفس الشهر.
+  <br>المحجوب لا يُضاف: مفتاح تجميعه فارغ أو ناقص، ولو أُضيف لتكرر في كل استيراد كما يحدث في الملف الأصلي.
+</div>
+<div class="stats">
+  <div class="stat"><div class="num">{{ counts.get('new', 0)|ar }}</div><div class="lbl">جديد هيتضاف</div></div>
+  <div class="stat"><div class="num">{{ counts.get('duplicate', 0)|ar }}</div><div class="lbl">موجود بنفس القيمة — هيتخطى</div></div>
+  <div class="stat"><div class="num">{{ counts.get('update', 0)|ar }}</div><div class="lbl">موجود بقيمة مختلفة — هيتحدث</div></div>
+  <div class="stat"><div class="num">{{ counts.get('blocked', 0)|ar }}</div><div class="lbl">محجوب</div></div>
+  <div class="stat"><div class="num">{{ counts.get('empty', 0)|ar }}</div><div class="lbl">صفوف فارغة متجاهلة</div></div>
+</div>
+{% if can_edit %}
+<form method="post" action="{{ url_for('hafiz.apply_batch', batch_id=batch_id) }}" class="toolbar">
+  <button class="btn">تطبيق: إضافة الجديد وتحديث المختلف</button>
+  <a class="btn ghost" href="{{ url_for('hafiz.index') }}">إلغاء</a>
+</form>
+{% endif %}
+<div class="table-wrap">
+<table>
+  <thead><tr>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% for key, label in columns %}
+        {% if key == 'status' %}
+          <td>{% if row.status == 'new' %}<span class="badge">جديد</span>
+              {% elif row.status == 'duplicate' %}<span class="badge special">موجود بنفس القيمة</span>
+              {% elif row.status == 'update' %}<span class="badge special">بقيمة مختلفة — هيتحدث</span>
+              {% elif row.status == 'empty' %}<span class="badge">فارغ</span>
+              {% else %}<span class="badge" style="background:#b3261e">محجوب</span>{% endif %}</td>
+        {% elif key in ('employee_code','value','colect') %}<td class="ltr">{{ row[key] if row[key] is not none else '' }}</td>
+        {% else %}<td>{{ row[key] if row[key] is not none else '' }}</td>{% endif %}
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

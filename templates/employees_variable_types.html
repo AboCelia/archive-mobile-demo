@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}أنواع المتغيرات{% endblock %}
+{% block content %}
+<h1>أنواع المتغيرات <span class="muted">({{ rows|length|ar }} سجل)</span></h1>
+
+<div class="card">
+  <p class="muted">السجلات دي مش موظفين: هي أنواع متغيرات (سركي، نقاط الشحن، مذكرات ادارية…)
+    اتسجلت عليها معاملات ومرفقات. بتفضل كاملة بمعاملاتها ومرفقاتها، وبتظهر في البحث،
+    ومستثناة من قايمة الموظفين وبيان الأعداد والترقيات.</p>
+  <form method="get" class="toolbar">
+    <div class="field" style="flex:1"><label>بحث</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="الاسم أو الكود"></div>
+    <button class="btn">بحث</button>
+    <a class="btn ghost" href="{{ url_for('employees.variable_types') }}">بحث جديد</a>
+    <a class="btn ghost" href="{{ url_for('employees.list_view') }}">قايمة الموظفين</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الكود</th><th>الاسم</th><th>المنطقة</th><th>معاملات</th><th>مرفقات</th>
+        {% if can_edit %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="ltr">{{ r.code }}</td>
+          <td><a href="{{ url_for('employees.view_view', emp_id=r.id) }}">{{ r.name }}</a></td>
+          <td>{{ r.region or '' }}</td>
+          <td class="num">{{ counts[r.id].transactions|ar }}</td>
+          <td class="num">{{ counts[r.id].files|ar }}</td>
+          {% if can_edit %}
+          <td><form method="post" action="{{ url_for('employees.set_record_kind', emp_id=r.id) }}">
+            <input type="hidden" name="kind" value="employee">
+            <button class="btn ghost small">رجّعه موظف</button></form></td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">مفيش سجلات متعلمة كنوع متغير لسه.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if candidates %}
+<div class="card">
+  <h2 style="margin-top:0">مرشحون ({{ candidates|length|ar }})</h2>
+  <p class="muted">صفوف شكلها نوع متغير مش موظف: من غير رقم قومي ولا تاريخ تعيين ولا بداية خبرة.
+    راجعها وعلّم اللي منها.</p>
+  <div class="table-wrap" style="max-height:50vh">
+    <table>
+      <thead><tr><th>الكود</th><th>الاسم</th><th>المنطقة</th><th>معاملات مربوطة</th>
+        {% if can_edit %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for item in candidates %}
+        <tr>
+          <td class="ltr">{{ item.row.code }}</td>
+          <td>{{ item.row.name }}</td>
+          <td>{{ item.row.region or '' }}</td>
+          <td class="num">{{ item.transactions|ar }}</td>
+          {% if can_edit %}
+          <td><form method="post" action="{{ url_for('employees.set_record_kind', emp_id=item.row.id) }}">
+            <input type="hidden" name="kind" value="variable">
+            <button class="btn gold small">علّمه نوع متغير</button></form></td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

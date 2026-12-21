@@ -1,0 +1,48 @@
+{% if checked is defined and errors is defined %}
+<p class="muted" style="font-size:0.95rem">
+  اتفحص {{ checked|ar }} صف — فيهم خطأ {{ errors|ar }}{% if not show_all %} (المعروض: الأخطاء بس){% endif %}.
+</p>
+{% endif %}
+{% if checked is defined and errors is defined and not rows %}
+<p class="notice">مفيش صف فيه خطأ في البيان ده. {% if not show_all %}
+  <a href="?all=1">اعرض كل الصفوف</a>{% endif %}</p>
+{% endif %}
+{% if rows or checked is defined %}
+<div class="table-wrap" style="max-height:70vh">
+<table>
+  <thead><tr>
+    {% for key, label in base %}<th>{{ label }}</th>{% endfor %}
+    <th>الخطأ</th>
+    {% for key, label in (comparison or []) %}<th>{{ label }}</th>{% endfor %}
+    {% for name in (computed_rest or computed) %}<th>{{ name }}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% for key, label in base %}<td class="num">{{ row.get(key) if row.get(key) is not none else '' }}</td>{% endfor %}
+      <td>{{ row.get('الخطأ', '') }}</td>
+      {% for key, _label in (comparison or []) %}<td class="num">{{ row.get(key) if row.get(key) is not none else '' }}</td>{% endfor %}
+      {% for name in (computed_rest or computed) %}
+        {% set value = row.get(name) %}
+        <td class="num">{% if value == 1 %}<span class="badge no">1</span>{% else %}{{ value if value is not none else '' }}{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">إجماليات الأعمدة (على كل صفوف البيان)</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>العمود</th><th>الإجمالي</th></tr></thead>
+    <tbody>
+    {% for name, total in totals.items() %}
+      <tr><td>{{ name }}</td><td class="num">{{ total|round(2) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}

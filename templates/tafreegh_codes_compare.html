@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}فرق كشفين تفريغي{% endblock %}
+{% block content %}
+<h1>فرق كشفين تفريغي — قديم / جديد</h1>
+<div class="notice">
+  ترفع الكشفين هنا على طول، والنظام يقارن كود كل موظف في كل يوم بينهم. مفيش استيراد ولا تخزين،
+  ومفيش تغيير على الأكواد المخزّنة في الشهر.
+  <br>الأنواع: <strong>اتضاف</strong> = كود في الجديد مش في القديم، <strong>اتشال</strong> = كان في القديم ومش في الجديد،
+  <strong>اتغيّر</strong> = الكود نفسه اتغيّر.
+</div>
+
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('compare_files.index') }}">مقارنة ملفين (أي ملفين)</a>
+</div>
+<div class="card">
+  <form method="post" action="{{ url_for('tafreegh_review.compare_upload') }}" enctype="multipart/form-data" class="toolbar">
+    <div class="field"><label>الشهر</label><input type="month" name="month" value="{{ month }}"></div>
+    <div class="field" style="flex:1"><label>التفريغي القديم (xlsx)</label><input type="file" name="old_file" accept=".xlsx" required></div>
+    <div class="field" style="flex:1"><label>التفريغي الجديد (xlsx)</label><input type="file" name="new_file" accept=".xlsx" required></div>
+    <button class="btn">اعرض الفرق</button>
+  </form>
+</div>
+
+{% if rows is not none %}
+<div class="stats">
+  <div class="stat"><div class="num">{{ totals.employees|ar }}</div><div class="lbl">موظف اتغيّر</div></div>
+  <div class="stat"><div class="num">{{ totals.days|ar }}</div><div class="lbl">يوم مختلف</div></div>
+  <div class="stat"><div class="num">{{ totals.added|ar }}</div><div class="lbl">كود اتضاف</div></div>
+  <div class="stat"><div class="num">{{ totals.removed|ar }}</div><div class="lbl">كود اتشال</div></div>
+  <div class="stat"><div class="num">{{ totals.changed|ar }}</div><div class="lbl">كود اتغيّر</div></div>
+</div>
+<p class="muted">القديم: <span class="path">{{ old_name }}</span> — الجديد: <span class="path">{{ new_name }}</span></p>
+{% if token %}
+<div class="toolbar" style="gap:8px; flex-wrap:wrap">
+  <strong>الفروق بس:</strong>
+  <a class="btn small" href="{{ url_for('tafreegh_review.compare_export', fmt='xlsx', token=token) }}">Excel (الفروق بس)</a>
+  <a class="btn small" href="{{ url_for('tafreegh_review.compare_export', fmt='pdf', token=token) }}">PDF (الفروق بس)</a>
+  <a class="btn small" href="{{ url_for('tafreegh_review.compare_print', token=token) }}" target="_blank">طباعة (الفروق بس)</a>
+  <span class="muted">الكشفان مش متخزنين — النتيجة بتفضل متاحة ساعة.</span>
+</div>
+{% endif %}
+
+{% if rows %}
+<div class="table-wrap" style="max-height:70vh">
+<table>
+  <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>الأيام اللي اتغيرت</th><th>العدد</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td class="num">{{ row.employee_code }}</td>
+      <td>{{ row.name }}{% if not row.in_new %} <span class="badge no">مش في الجديد</span>{% endif %}{% if not row.in_old %} <span class="badge ok">جديد</span>{% endif %}</td>
+      <td>{{ row.region }}</td>
+      <td>
+        {% for day in row.days %}
+          <span class="chip">{{ day.day|day }}: {{ day.old or '—' }} ← {{ day.new or '—' }} <span class="muted">({{ day.kind }})</span></span>
+        {% endfor %}
+      </td>
+      <td class="num">{{ row.days|length }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">مفيش أي فرق بين الكشفين.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

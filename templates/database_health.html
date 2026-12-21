@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}حالة قاعدة البيانات{% endblock %}
+{% block content %}
+<h1>حالة قاعدة البيانات</h1>
+
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ health.size_mb|num }}</div><div class="lbl">حجم القاعدة (ميجا)</div></div>
+    <div class="stat"><div class="num">{{ health.journal }}</div><div class="lbl">وضع التسجيل</div></div>
+    <div class="stat"><div class="num">{{ health.busy|num }}</div><div class="lbl">مدة الانتظار (مللي ثانية)</div></div>
+    <div class="stat"><div class="num">{{ health.incidents|length|ar }}</div><div class="lbl">حوادث قفل مسجّلة</div></div>
+  </div>
+  <p class="muted">مكان القاعدة: <span class="ltr">{{ health.path }}</span></p>
+  <p class="muted">ملف سجل القفل: <span class="ltr">{{ health.log_path }}</span> — لو الرسالة ظهرت تاني،
+    ابعت الملف ده أو صوّر الجدول اللي تحت.</p>
+  {% if health.wal %}
+  <p class="badge ok">الوضع WAL شغال — القراءة والكتابة ما بيتعارضوش.</p>
+  {% else %}
+  <p class="badge no">الوضع WAL مش شغال على القاعدة دي. جرّب تقفل البرنامج وتفتحه تاني،
+    ولو المشكلة مستمرة ابعت الصورة دي.</p>
+  {% endif %}
+  {% if health.repair %}
+  <p class="badge ok">آخر ترقية صلّحت جداول قديمة تلقائي: <span class="ltr">{{ health.repair }}</span></p>
+  {% endif %}
+  {% if health.shared_folder %}
+  <p class="badge no">{{ health.shared_folder }}</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">لو ظهرت رسالة «قاعدة البيانات مقفولة»</h2>
+  <p>{{ lock_message }}</p>
+  <ol class="muted">
+    <li>اقفل أي نافذة تانية للبرنامج (نافذة الكونسول السودة أو تاب على 127.0.0.1:5000).</li>
+    <li>لو ما لقيتش نافذة، افتح Task Manager واقتل أي <span class="ltr">python.exe</span> شغال.</li>
+    <li>اتأكد إن مجلد البرنامج مش جوه OneDrive ومش على الشبكة.</li>
+    <li>افتح البرنامج تاني وجرّب الاستيراد.</li>
+  </ol>
+</div>
+
+{% if not health.incidents %}
+<p class="badge ok">مفيش أي حادثة قفل مسجّلة — يعني القفل ما حصلش من آخر تحديث للبرنامج.</p>
+{% endif %}
+
+{% if health.incidents %}
+<div class="card">
+  <h2 style="margin-top:0">آخر حوادث القفل</h2>
+  <div class="table-wrap" style="max-height:40vh">
+    <table>
+      <thead><tr><th>الوقت والتفاصيل</th></tr></thead>
+      <tbody>
+        {% for line in health.incidents %}<tr><td class="ltr">{{ line }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="toolbar">
+  <a class="btn ghost" href="{{ url_for('settings') }}">إعدادات النظام</a>
+  <a class="btn ghost" href="{{ url_for('database_health') }}">إعادة الفحص</a>
+</div>
+{% endblock %}

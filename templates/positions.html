@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}الصناديق{% endblock %}
+{% block content %}
+<h1>الصناديق — الوظائف القيادية</h1>
+
+<div class="notice">
+  <strong>مدير عام مساعد</strong> بيتعدّ على <strong>المنطقة</strong> بس (من غير إدارة)، ومالهاش صندوق فرعي.<br>
+  <strong>مدير إدارة</strong> و<strong>رئيس قسم</strong> بيتعدّوا على <strong>المنطقة + الإدارة</strong>،
+  عشان الشاغر يبان في الإدارة اللي هو فيها.<br>
+  عدّ الصندوق الأساسي <strong>1 ثابت</strong> (مدير إدارة أو رئيس قسم)، والفرعي بس هو اللي ممكن يكون أكتر من واحد.<br>
+  مدير إدارة ورئيس قسم لهم <strong>أساسي</strong> و<strong>فرعي</strong>، بيفرقوا بكلمة «بـ» في المسمّى
+  («رئيس قسم الشئون الإدارية» أساسي، «رئيس قسم بقسم الشئون الإدارية» فرعي): كل واحد في صفّ لوحده،
+  والفرعي بيتجمّع فوق الأساسي في عمود «الإجمالي (مع الفرعي)».<br>
+  العدد المعتمد بتدخله أنت (ملف Access ما فيهوش قائمة وظائف معتمدة). المشغول بيتحسب من ملف
+  الموظفين كل مرة، والشاغر = المعتمد − المشغول. المسمّيات اللي مش داخلة في التلاتة بتظهر في
+  قايمة تحت، مش بتتشال بالسكوت. <strong>الشاشة دي ما بتكتبش على ملف الموظفين.</strong>
+</div>
+
+<div class="card">
+  <form method="get" class="toolbar">
+    <div class="field"><label>المنطقة</label>
+      <select name="region">
+        {% for name in regions %}<option value="{{ name }}" {{ 'selected' if name == region }}>{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn">اعرض</button>
+    <a class="btn ghost" href="{{ url_for('positions.export') }}{{ '?region=' ~ region if region else '' }}">تصدير Excel</a>
+    <a class="btn ghost" href="{{ url_for('positions.template') }}">نموذج استيراد</a>
+  </form>
+  {% if region %}
+  <form method="post" action="{{ url_for('positions.import_boxes') }}" enctype="multipart/form-data" class="toolbar">
+    <div class="field" style="flex:1"><label>استيراد الأعداد من Excel (المنطقة، الإدارة، المستوى، عدد الصناديق، ملاحظة)</label>
+      <input type="file" name="file" accept=".xlsx" required></div>
+    <button class="btn grey">استيراد</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if region %}
+<div class="stats">
+  <div class="stat"><div class="num">{{ summary.approved|ar }}</div><div class="lbl">إجمالي المعتمد</div></div>
+  <div class="stat"><div class="num">{{ summary.occupied|ar }}</div><div class="lbl">المشغول</div></div>
+  <div class="stat"><div class="num">{{ summary.vacant|ar }}</div><div class="lbl">الشاغر</div></div>
+  <div class="stat"><div class="num">{{ summary.undefined|ar }}</div><div class="lbl">صناديق غير معرّفة</div></div>
+  <div class="stat"><div class="num">{{ summary.over|ar }}</div><div class="lbl">زيادة عن المعتمد</div></div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <form method="post" action="{{ url_for('positions.adopt') }}" style="margin:0"
+          onsubmit="return confirm('اعتماد عدد الصناديق = عدد الشاغلين الحاليين للصناديق غير المعرّفة في {{ region }}؟');">
+      <input type="hidden" name="region" value="{{ region }}">
+      <button class="btn gold">اعتمد أعداد الفرعي غير المعرّفة من شاغليها الحاليين</button>
+    </form>
+    <span class="muted">نقطة بداية للمراجعة، مش اعتماد رسمي.</span>
+  </div>
+</div>
+
+{% macro boxes_table(rows, totals) %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الصندوق</th><th>المعتمد</th><th>المشغول</th><th>الشاغر</th><th>الحالة</th>
+                 <th>الإجمالي (مع الفرعي)</th><th>الشاغلون</th><th>ملاحظة</th>
+                 <th>العدد المعتمد (إدخال)</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr{% if row.level_key and row.level.endswith('_sub') %} style="background:#fafafa"{% endif %}>
+          <td><a href="{{ url_for('positions.details', region=region, department=row.department, level=row.level) }}">
+              <strong>{{ row.name }}</strong></a>
+            {% if row.sub_name %}<div class="muted" style="font-size:12px">
+              الأساسي + {{ row.sub_name }}</div>{% endif %}</td>
+          <td>{% if row.fixed %}<strong>1</strong> <span class="muted" style="font-size:12px">ثابت</span>
+              {% else %}{{ row.approved if row.approved is not none else '—' }}{% endif %}</td>
+          <td><a href="{{ url_for('positions.details', region=region, department=row.department, level=row.level) }}"
+                 title="اعرض أسماء الموظفين المحسوبين">{{ row.occupied }}</a></td>
+          <td>{{ row.vacant if row.vacant is not none else '—' }}</td>
+          <td>
+            {% if row.status == 'فيه شاغر' %}<span class="badge special">فيه شاغر ({{ row.vacant }})</span>
+            {% elif row.status == 'مكتمل' %}<span class="badge ok">مكتمل</span>
+            {% elif row.status == 'زيادة عن العدد المعتمد' %}<span class="badge no">زيادة {{ row.extra }}</span>
+            {% else %}<span class="badge">غير معرّف</span>{% endif %}
+          </td>
+          <td>{% if row.sub_name %}<strong>{{ row.approved_total if row.approved_total is not none else '—' }}</strong>
+              <span class="muted">/ {{ row.occupied_total }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="muted">{{ row.holders|join('، ') if row.holders else '—' }}</td>
+          <td class="muted">{{ row.note or '—' }}</td>
+          <td>
+            {% if can_edit and not row.fixed %}
+            <form method="post" action="{{ url_for('positions.save') }}" class="toolbar" style="margin:0">
+              <input type="hidden" name="region" value="{{ region }}">
+              <input type="hidden" name="department" value="{{ row.department }}">
+              <input type="hidden" name="level" value="{{ row.level }}">
+              <input type="text" name="boxes" value="{{ row.approved if row.approved is not none else '' }}"
+                     placeholder="0" style="width:70px">
+              <input type="text" name="note" value="{{ row.note }}" placeholder="ملاحظة" style="width:120px">
+              <button class="btn small">حفظ</button>
+            </form>
+            {% elif row.fixed %}
+              <span class="muted" style="font-size:12px">الأساسي ثابت 1 — عدّل الفرعي</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr style="background:#eef2fa;font-weight:700">
+          <td>الإجمالي — الشاغر في {{ totals.boxes|ar }} صندوق</td>
+          <td>{{ totals.approved|ar }}</td>
+          <td>{{ totals.occupied|ar }}</td>
+          <td><strong>{{ totals.vacant|ar }}</strong></td>
+          <td colspan="5" class="muted">الشاغر = المعتمد − المشغول (الصناديق غير المعرّفة ما بتتحسبش)</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+{% endmacro %}
+
+<div class="card">
+  <h2 style="margin-top:0">مدير عام مساعد — على المنطقة كلها</h2>
+  <p class="muted" style="margin-top:0">العدد هنا للمنطقة {{ region }} كلها، مش لإدارة معيّنة.</p>
+  {{ boxes_table(assistant_rows, assistant_totals) }}
+</div>
+
+{% for group in groups %}
+<div class="card">
+  <h2 style="margin-top:0">إدارة: {{ group.label }}</h2>
+  <p class="muted" style="margin-top:0">مدير إدارة ورئيس قسم في الإدارة دي (أساسي وفرعي)، والعدد المعتمد لكل واحد فيهم على حدة.</p>
+  {{ boxes_table(group.rows, group.totals) }}
+</div>
+{% endfor %}
+
+{% if not groups %}
+<div class="card"><p class="muted">مفيش إدارات مسجّلة لموظفين المنطقة دي، فمفيش صفوف مدير إدارة أو رئيس قسم تتعرض.</p></div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">مسمّيات الموظفين اللي اتحسبت ({{ inside|length }})</h2>
+  <p class="muted" style="margin-top:0">راجع الربط: أي مسمّى محسوب على مستوى غلط، صحّحه من القائمة اللي جنبه.
+    التصحيح بيغلب قاعدة المطابقة، وبيتحفظ ويُستخدم في كل المناطق.</p>
+  <div class="table-wrap" style="max-height:45vh">
+    <table>
+      <thead><tr><th>المسمّى في ملفه</th><th>عدد الموظفين في {{ region }}</th><th>المستوى الحالي</th>
+                 <th>تصحيح</th></tr></thead>
+      <tbody>
+      {% for item in inside %}
+        <tr>
+          <td>{{ item.title }}</td>
+          <td>{{ item.count }}</td>
+          <td>{{ item.level_name }}{% if item.manual %} <span class="badge ok">مضبوط يدويًا</span>{% endif %}</td>
+          <td>
+            {% if can_edit %}
+            <form method="post" action="{{ url_for('positions.map_title') }}" class="toolbar" style="margin:0">
+              <input type="hidden" name="region" value="{{ region }}">
+              <input type="hidden" name="title" value="{{ item.title }}">
+              <select name="level">
+                {% for key, name in levels %}<option value="{{ key }}" {{ 'selected' if key == item.level }}>{{ name }}</option>{% endfor %}
+                <option value="">مستبعد من الشاشة</option>
+              </select>
+              <button class="btn small">حفظ</button>
+            </form>
+            {% elif row.fixed %}
+              <span class="muted" style="font-size:12px">الأساسي ثابت 1 — عدّل الفرعي</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">مسمّيات بره التلاتة ({{ outside|length }}) — مش داخلة في الحساب</h2>
+  <p class="muted" style="margin-top:0">دي مسمّيات موجودة في ملفه وما اتطابقتش مع أي من التلاتة، فمش داخلة
+    في أي عدد فوق. لو واحد منها المفروض يتحسب على مستوى، حوّله من هنا.</p>
+  {% if outside %}
+  <div class="table-wrap" style="max-height:35vh">
+    <table>
+      <thead><tr><th>المسمّى</th><th>عدد الموظفين في {{ region }}</th><th>ادخاله على مستوى</th></tr></thead>
+      <tbody>
+      {% for item in outside %}
+        <tr>
+          <td>{{ item.title }}</td>
+          <td>{{ item.count }}</td>
+          <td>
+            {% if can_edit %}
+            <form method="post" action="{{ url_for('positions.map_title') }}" class="toolbar" style="margin:0">
+              <input type="hidden" name="region" value="{{ region }}">
+              <input type="hidden" name="title" value="{{ item.title }}">
+              <select name="level">
+                <option value="">— مش داخل —</option>
+                {% for key, name in levels %}<option value="{{ key }}">{{ name }}</option>{% endfor %}
+              </select>
+              <button class="btn small">حفظ</button>
+            </form>
+            {% elif row.fixed %}
+              <span class="muted" style="font-size:12px">الأساسي ثابت 1 — عدّل الفرعي</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">كل المسمّيات في المنطقة دي داخلة في التلاتة.</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="card"><p class="muted">مفيش مناطق مسجلة. أضف المناطق من شاشة المناطق أولًا.</p></div>
+{% endif %}
+{% endblock %}

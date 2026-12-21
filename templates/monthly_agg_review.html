@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}مراجعة التجميعي{% endblock %}
+{% block content %}
+<h1>مراجعة التجميعي — {{ info.work_month }}</h1>
+
+<div class="card">
+  <p class="muted" style="margin-top:0">{{ info.file_name }} · {{ info.rows|ar }} صف · {{ info.sheets|ar }} شيت</p>
+  <form method="get" class="toolbar" style="margin:0">
+    <div class="field">
+      <label>قارن مع البيان اليومي</label>
+      <select name="batch">
+        {% for batch in batches %}
+        <option value="{{ batch.id }}" {{ 'selected' if batch.id|string == batch_id|string }}>{{ batch.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <span class="btn-row">
+      <button class="btn small">قارن</button>
+      <a class="btn small" href="{{ url_for('monthly_agg.export', import_id=info.id, batch=batch_id) }}">تصدير Excel</a>
+    </span>
+  </form>
+</div>
+
+{% if summary %}
+<div class="card">
+  <div class="stats">
+    <div class="stat"><div class="num">{{ summary.count|ar }}</div><div class="lbl">موظف في المقارنة</div></div>
+    <div class="stat"><div class="num">{{ summary.match|ar }}</div><div class="lbl">مطابق</div></div>
+    <div class="stat"><div class="num">{{ summary.diff|ar }}</div><div class="lbl">فرق</div></div>
+    <div class="stat"><div class="num">{{ summary.agg_only|ar }}</div><div class="lbl">في التجميعي بس</div></div>
+    <div class="stat"><div class="num">{{ summary.app_only|ar }}</div><div class="lbl">في البيان بس</div></div>
+  </div>
+  {% if summary.diff or summary.agg_only or summary.app_only %}
+  <p class="badge no">في فروق — راجعها من الكشف تحت.</p>
+  {% else %}
+  <p class="badge ok">كل الصفوف مطابقة.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>رقم الأداء</th><th>الاسم</th><th>المنطقة</th><th>إجمالي التجميعي</th>
+        <th>إجمالي البيان</th><th>الفرق</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="ltr">{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.region }}</td>
+          <td>{{ '' if row.agg_total is none else row.agg_total|round(1) }}</td>
+          <td>{{ '' if row.app_total is none else row.app_total|round(1) }}</td>
+          <td>{{ '' if row.difference is none else row.difference|round(1) }}</td>
+          <td>{{ row.state }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><th colspan="3">الإجماليات</th>
+          <th>{{ summary.agg_total|round(1) }}</th><th>{{ summary.app_total|round(1) }}</th>
+          <th colspan="2"></th></tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

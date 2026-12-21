@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}الكشف التجميعي الشهري{% endblock %}
+{% block content %}
+<div class="compact">
+<h1>الكشف التجميعي الشهري</h1>
+
+<details class="compact-more"><summary>استيراد كشف جديد</summary>
+<div class="card">
+  <h2 style="margin-top:0">استيراد كشف جديد</h2>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('monthly_agg.index') }}">
+    <div class="field">
+      <label>ملف الكشف (xlsx — شيت لكل منطقة، العناوين في الصف الرابع)</label>
+      <input type="file" name="file" accept=".xlsx">
+    </div>
+    <div class="field">
+      <label>الشهر</label>
+      <input type="text" name="work_month" placeholder="2026-11" class="ltr" style="max-width:140px">
+    </div>
+    <button class="btn">استيراد</button>
+    <span class="muted">الاستيراد بيفضل مسودة لحد ما تعتمد الشهر.</span>
+  </form>
+</div>
+</details>
+
+<div class="card">
+  <h2 style="margin-top:0">الكشوف المستوردة ({{ imports|length|ar }})</h2>
+  {% if imports %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>الشهر</th><th>الملف</th><th>شيتات</th><th>صفوف</th><th>تاريخ الاستيراد</th><th></th></tr></thead>
+      <tbody>
+      {% for item in imports %}
+        <tr>
+          <td>{{ item.work_month }}</td>
+          <td>{{ item.file_name }}</td>
+          <td>{{ item.sheets|ar }}</td>
+          <td>{{ item.rows|ar }}</td>
+          <td class="ltr">{{ item.imported_at }}</td>
+          <td><a class="btn small" href="{{ url_for('monthly_agg.review', import_id=item.id) }}">مراجعة</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش كشوف مستوردة.</p>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

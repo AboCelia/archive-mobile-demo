@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}الرئيسية<script>
+/* «الإجراء المتوقع» من المواعيد القادمة: تعديل بضغطة وحفظ فوري */
+(function () {
+  document.addEventListener('change', function (event) {
+    var select = event.target.closest('.next-action-select');
+    if (!select) { return; }
+    var cell = select.closest('.next-action-cell');
+    var value = select.value;
+    if (value === '__other__') {
+      value = (window.prompt('الإجراء المتوقع؟') || '').trim();
+      if (!value) { return; }
+    }
+    var body = new URLSearchParams();
+    body.append('kind', cell.dataset.kind);
+    body.append('row_id', cell.dataset.id);
+    body.append('value', value);
+    fetch('/records/next-action', {method: 'POST', body: body,
+                                   headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (data) { if (data.ok) { select.blur(); } });
+  });
+})();
+</script>
+{% endblock %}
+{% block content %}
+<h1>الرئيسية</h1>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ stats.employees|ar }}</div><div class="lbl">موظف</div></div>
+  <div class="stat"><div class="num">{{ stats.departments|ar }}</div><div class="lbl">قسم</div></div>
+  <div class="stat"><div class="num">{{ stats.job_codes|ar }}</div><div class="lbl">كود وظيفة</div></div>
+  <div class="stat"><div class="num">{{ stats.decisions|ar }}</div><div class="lbl">قرار</div></div>
+  <div class="stat"><div class="num">{{ stats.transactions|ar }}</div><div class="lbl">معاملة</div></div>
+  <div class="stat"><div class="num">{{ stats.promotions|ar }}</div><div class="lbl">سجل ترقية محفوظ</div></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">افتح ملف موظف</h2>
+  <form method="get" action="/employee" class="toolbar">
+    <div class="field" style="flex:1"><label>رقم الأداء أو جزء من الاسم</label>
+      <input type="text" name="key" placeholder="مثال: 801269 أو مسعد" required></div>
+    <button class="btn">افتح</button>
+  </form>
+  <p class="muted">بيفتح صفحة الموظف اللي فيها كل حاجة: بياناته، معاملاته، قراراته، حضوره،
+     تفريغيه، ترقياته، قرارات أوراكل، ومرفقاته. لو الاسم مطابق لأكتر من موظف بيفتح قايمة
+     الموظفين بالبحث.</p>
+</div>
+
+<h2>اختصارات</h2>
+<div class="card">
+  <div class="toolbar">
+    <a class="btn" href="{{ url_for('employees.list_view') }}">ملف الموظفين</a>
+    <a class="btn gold" href="{{ url_for('promotions.index') }}">حساب الترقيات</a>
+    {% if can_edit %}
+    <a class="btn" href="{{ url_for('crud.create_view', entity_name='decisions') }}">قرار جديد</a>
+    <a class="btn" href="{{ url_for('crud.create_view', entity_name='transactions') }}">معاملة جديدة</a>
+    {% endif %}
+    <a class="btn" href="{{ url_for('statement.index') }}">البيان اليومي</a>
+    <a class="btn ghost" href="{{ url_for('reports.index') }}">التقارير والتصدير</a>
+    {% if can_edit %}<a class="btn ghost" href="{{ url_for('backup') }}">نسخة احتياطية</a>{% endif %}
+  </div>
+  <p class="muted">الاستيراد من Excel متاح من شاشة الموظفين ومن شاشة المعاملات. التصدير إلى Excel و PDF متاح من مركز التقارير.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">
+    المواعيد القادمة حسب النوع
+    <span class="muted">(نافذة {{ due_types.window }} يوم — لحد {{ due_types.limit|ltr }})</span>
+  </h2>
+  {% if due_types.any %}
+  <p class="badge no">برجاء الانتباه: يوجد تاريخ اقترب من الانتهاء — راجع العدادات اللي تحت.</p>
+  {% else %}
+  <p class="badge ok">مفيش أي موعد قرب ينتهي في النافذة الحالية.</p>
+  {% endif %}
+  <div class="stats">
+    {% for card in due_types.cards %}
+    <a class="stat" href="{{ card.url }}" style="text-decoration:none">
+      <div class="num">{{ card.count|ar }}</div>
+      <div class="lbl">{{ card.label }}</div>
+    </a>
+    {% endfor %}
+  </div>
+  <div class="toolbar" style="margin-top:10px">
+    <a class="btn ghost" href="{{ url_for('dashboard') }}">تحديث الأعداد</a>
+    <span class="muted">النهارده {{ due_types.today|ltr }} — دوس على أي عدّاد يفتح كشفه مفلتر.</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">
+    الكشف المفصّل للمواعيد القريبة <span class="muted">(نافذة {{ due.window }} يوم — لحد {{ due.limit|ltr }})</span>
+  </h2>
+  <div class="stats">
+    {% for key, data in due.counters.items() %}
+      {% for item in data['items'] %}
+      <a class="stat" href="{{ item.url }}" style="text-decoration:none">
+        <div class="num">{{ item.count|ar }}</div>
+        <div class="lbl">{{ data.title }} — {{ item.label }}</div>
+      </a>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  {% if due.converted_out %}
+  <p class="muted">
+    {{ due.converted_out|ar }} معاملة اتحوّلت لقرار مش محسوبة هنا — القرار هو السجل الحيّ،
+    فالحالة بتظهر مرة واحدة بس في المواعيد.
+  </p>
+  {% endif %}
+  {% if due['items'] %}
+  <p class="muted">أقرب {{ due['items']|length }} موعد — مرتبة بالأقرب أولًا · النهارده {{ due.today|ltr }}
+    · الحركات الكاملة في <a href="{{ url_for('activity') }}">آخر الحركات</a></p>
+  <div class="table-wrap" style="max-height:45vh">
+    <table>
+      <thead><tr><th>النوع</th><th>رقم الأداء</th><th>الاسم</th><th>القسم</th><th>الموضوع</th>
+        <th>الموعد</th><th>الأيام</th><th>الإجراء المتوقع</th><th>الرد</th><th>فتح</th></tr></thead>
+      <tbody>
+      {% for item in due['items'] %}
+        <tr>
+          <td>{{ item.kind }}</td>
+          <td class="ltr">{{ item.code }}</td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.department or '—' }}</td>
+          <td>{{ item.subject }}</td>
+          <td>{{ item.date.isoformat()|ltr }}</td>
+          <td>{% if item.days < 0 %}<span class="badge no">فات {{ -item.days }} يوم</span>
+              {% elif item.days == 0 %}<span class="badge special">النهارده</span>
+              {% else %}<span class="badge ok">باقي {{ item.days }} يوم</span>{% endif %}</td>
+          <td>
+            {% if can_edit %}
+            <div class="next-action-cell" data-kind="{{ item.kind_key }}" data-id="{{ item.id }}">
+              <select class="next-action-select" style="min-width:110px">
+                <option value="">—</option>
+                {% for action in next_actions %}
+                  <option value="{{ action }}" {{ 'selected' if item.next_action == action }}>{{ action }}</option>
+                {% endfor %}
+                {% if item.next_action and item.next_action not in next_actions %}
+                  <option value="{{ item.next_action }}" selected>{{ item.next_action }}</option>
+                {% endif %}
+                <option value="__other__">قيمة أخرى…</option>
+              </select>
+            </div>
+            {% else %}{{ item.next_action or '—' }}{% endif %}
+          </td>
+          <td>{{ item.answer or 'لم يتم الرد' }}</td>
+          <td><a class="btn small" href="{{ item.edit_url }}">السجل</a>
+              <a class="btn small ghost" href="{{ item.list_url }}">القائمة</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">مفيش مواعيد قريبة أو متأخرة في البيانات الحالية.</p>
+  {% endif %}
+  <p class="muted">نافذة الأيام تتغير من <a href="{{ url_for('settings') }}">إعدادات النظام</a>
+    (<code>due_window_days</code>).</p>
+</div>
+{% endblock %}

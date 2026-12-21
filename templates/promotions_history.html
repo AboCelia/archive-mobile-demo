@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}سجل الترقيات{% endblock %}
+{% block content %}
+<h1>سجل عمليات الترقيات</h1>
+<div class="card">
+  {% if saved %}
+  <table>
+    <thead><tr><th>حتى تاريخ</th><th>عدد السجلات</th><th>المستحقون</th><th></th></tr></thead>
+    <tbody>
+    {% for s in saved %}
+      <tr>
+        <td>{{ s.as_of_date|day }}</td><td>{{ s.c }}</td><td>{{ s.due or 0 }}</td>
+        <td><a class="btn small" href="{{ url_for('promotions.export_xlsx', as_of=s.as_of_date) }}">Excel</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">لا يوجد سجل بعد.</p>{% endif %}
+</div>
+{% endblock %}
