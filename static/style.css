@@ -1,0 +1,332 @@
+/* ===== الخطوط: IBM Plex Sans Arabic مرفق مع البرنامج (بيشتغل أوفلاين، مفيش أي تحميل من نت) ===== */
+@font-face{
+  font-family:"IBM Plex Sans Arabic"; src:url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+  font-weight:400; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:"IBM Plex Sans Arabic"; src:url("fonts/IBMPlexSansArabic-Medium.ttf") format("truetype");
+  font-weight:500; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:"IBM Plex Sans Arabic"; src:url("fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+  font-weight:600; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:"IBM Plex Sans Arabic"; src:url("fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
+  font-weight:700; font-style:normal; font-display:swap;
+}
+
+:root{
+  --navy:#1f3864; --navy-2:#2b4a80; --gold:#c9a227; --bg:#f4f6fa;
+  --card:#ffffff; --line:#dde3ee; --text:#1c2434; --muted:#6b7688;
+  --ok:#1e7d43; --err:#b3261e;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:"IBM Plex Sans Arabic","Segoe UI","Tahoma",system-ui,sans-serif;
+  background:var(--bg); color:var(--text);
+  font-size:16.5px;              /* أكبر شوية: طلب المستخدم ٢١/١٢ — «كبرينا الخط في البرنامج كله» */
+  line-height:1.6; font-weight:400;
+}
+/* الأرقام بعرض ثابت عشان الأعمدة الرقمية تتقري وتتقارن بسرعة */
+td,th,.num,.stat .num{font-variant-numeric:tabular-nums}
+input,select,textarea,button{font-family:inherit}
+a{color:var(--navy); text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{
+  background:linear-gradient(90deg,var(--navy),var(--navy-2));
+  color:#fff; display:flex; flex-wrap:wrap; align-items:center; gap:14px;
+  padding:10px 18px; box-shadow:0 2px 6px rgba(0,0,0,.15);
+}
+.brand{font-weight:700; font-size:20px; white-space:nowrap}
+.nav{display:flex; flex-wrap:wrap; gap:4px; align-items:center; flex:1}
+.nav a{color:#e8eefc; padding:5px 9px; border-radius:6px; font-size:14.5px; font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.14); text-decoration:none}
+.menu-title{color:#a9b8d6; font-size:11.5px; margin-inline-start:10px}
+.userbox{display:flex; align-items:center; gap:8px; font-size:13px}
+/* كل الشاشات بتاخد عرض الشاشة — مفيش فراغ كبير على الجانبين */
+.container{max-width:none; width:auto; margin:14px 10px; padding:0 6px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px}
+h1{font-size:23px; margin:0 0 12px; font-weight:700}
+h2{font-size:19px; margin:18px 0 10px; color:var(--navy); font-weight:700}
+.btn{
+  display:inline-block; background:var(--navy); color:#fff; border:0; border-radius:7px;
+  padding:8px 14px; cursor:pointer; font-size:15px; font-family:inherit; font-weight:600;
+}
+/* صف أزرار واحد: عرض / Excel / PDF جنب بعض في سطر واحد بنفس الحجم */
+.btn-row{display:flex; flex-wrap:nowrap; gap:6px; align-items:center}
+.btn:hover{background:var(--navy-2); text-decoration:none; color:#fff}
+.btn.small{padding:4px 9px; font-size:12.5px}
+.btn.gold{background:var(--gold); color:#241d00}
+.btn.grey{background:#6b7688}
+.btn.red{background:var(--err)}
+.btn.ghost{background:transparent; color:var(--navy); border:1px solid var(--navy)}
+table{width:100%; border-collapse:collapse; background:#fff; font-size:15px;
+  table-layout:auto}
+/* قرار المستخدم ٢٠/١٢: خط الجدول أوضح — الخلايا 600 والرأس 700 بخلفية أغمق */
+.table-wrap table td{font-weight:600}
+.table-wrap table th{font-weight:700; background:#e4ebf8}
+/* توسيط نص الجداول ورؤوسها (قرار المستخدم ٢٠/١٢) */
+.table-wrap table th, .table-wrap table td{text-align:center}
+/* الفقرات الطويلة (الموضوع/الملاحظات) في سطر واحد — النص الكامل في التلميح */
+.table-wrap table td.oneline{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+th,td{border:1px solid var(--line); padding:7px 8px; text-align:center; vertical-align:middle;
+  overflow-wrap:anywhere; word-break:break-word}
+/* الأعمدة توزّع على العرض الكامل، وكل عمود له حد أدنى مقروء */
+.table-wrap table{min-width:100%}
+.table-wrap table th{min-width:90px}
+.table-wrap table td{max-width:520px}
+.table-wrap table td.num, .table-wrap table th.num{max-width:none; min-width:70px}
+th{background:#eef2fa; color:var(--navy); font-weight:700; position:sticky; top:0;
+   font-size:15px}
+tbody tr:nth-child(even){background:#fafbfe}
+.table-wrap{max-height:70vh; overflow:auto; border:1px solid var(--line); border-radius:8px}
+input[type=text],input[type=date],input[type=number],input[type=password],select,textarea{
+  width:100%; padding:7px 9px; border:1px solid #c8d1e0; border-radius:7px;
+  font-family:inherit; font-size:15px; background:#fff;
+}
+textarea{min-height:70px}
+label{display:block; font-size:14px; color:#55607a; margin-bottom:4px; font-weight:500}
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px}
+.grid.three{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:14px}
+.toolbar .field{min-width:170px}
+.flash{padding:10px 14px; border-radius:8px; margin-bottom:12px; font-size:14px}
+.flash.ok{background:#e6f4ea; color:var(--ok); border:1px solid #b7dfc4}
+.flash.error{background:#fdecea; color:var(--err); border:1px solid #f5c6c2}
+.stats{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px}
+.stat{background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; text-align:center}
+.stat .num{font-size:26px; font-weight:700; color:var(--navy)}
+.stat .lbl{color:var(--muted); font-size:13px}
+.badge{display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px}
+.badge.ok{background:#e6f4ea; color:var(--ok)}
+.badge.no{background:#f2f3f5; color:var(--muted)}
+.badge.special{background:#fff4d6; color:#8a6100}
+.pager{display:flex; gap:6px; align-items:center; margin-top:12px; font-size:13px}
+.footer{color:var(--muted); font-size:12px; text-align:center; padding:18px}
+.login-wrap{max-width:380px; margin:8vh auto}
+.muted{color:var(--muted); font-size:14.5px}
+.notify-banner{border:1px solid #e0b252; background:#fff8e6; border-radius:9px;
+  padding:10px 12px; margin:0 0 12px}
+.notify-banner .notify-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.notify-banner ul{margin:6px 0 0; padding-inline-start:18px}
+.notify-banner li{margin:2px 0; font-size:13.5px}
+.section{border:1px solid var(--line); border-radius:9px; padding:12px; margin-bottom:14px}
+.section h3{margin:0 0 10px; font-size:14.5px; color:var(--navy)}
+.kv{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:8px 18px; font-size:13.5px}
+.kv div span{color:var(--muted); display:inline-block; min-width:110px}
+/* ===== الطباعة: خط أكبر وأسمك، تباين عالي، ورأس جدول بيتكرر في كل صفحة ===== */
+@media print{
+  .topbar,.nav,.footer,.toolbar,.btn,.badge,script{display:none !important}
+  @page{ size:A4; margin:12mm 10mm }
+  html,body{background:#fff !important; color:#000 !important}
+  body{font-size:13pt; line-height:1.5}
+  .container{margin:0; padding:0; max-width:none}
+  .card{border:1px solid #000 !important; box-shadow:none !important; padding:6pt; margin:0 0 8pt}
+  h1{font-size:20pt; margin:0 0 6pt}
+  h2{font-size:16pt}
+  h3{font-size:14pt}
+  .muted,.notice{color:#000 !important}
+  /* الطباعة: التقرير بس — أي شرح أو تلميح أو تفاصيل شاشة ما يطبعش (طلب المستخدم ٢١/١٢) */
+  .notice,.tip-holder,.tip-btn,details,.flash,.noprint,.no-print{display:none !important}
+  /* أي فورم أو رفع ملف ما يطبعش — الورقة تقرير بس */
+  form,select,input[type="file"],.compact-more{display:none !important}
+  .footer,.print-help{display:none !important}
+  /* طلب المستخدم ٢١/١٢: كل خلية في المطبوع في النص — أرقام ونصوص.
+     الأعمدة النصية الطويلة بس (موضوع/ملاحظات/الخطأ) تفضل من اليمين عشان تتقري */
+  th,td{text-align:center}
+  .print-table td.txt,table td.txt{text-align:right !important}
+  table{font-size:11pt; border-collapse:collapse; width:100%}
+  th,td{border:1px solid #000 !important; padding:3pt 4pt; color:#000 !important;
+        background:#fff !important}
+  thead{display:table-header-group}          /* صف العنوان يتكرر في كل صفحة */
+  tfoot{display:table-footer-group}
+  tr{page-break-inside:avoid}
+  .table-wrap{overflow:visible !important; max-width:none !important}
+  /* لو الأعمدة كتير: تصغير تلقائي عشان تدخل في عرض A4 */
+  .table-wrap table{width:100% !important; min-width:0 !important}
+  .table-wrap table.wide{font-size:8.5pt}
+  .table-wrap table.xwide{font-size:7pt}
+  /* الكلمة العربية ما تتقطعش في نصها: عمود ضيق بيلف على سطرين، مش «المنطق/ة» */
+  .table-wrap table th,.table-wrap table td{white-space:normal; word-break:normal; overflow-wrap:normal}
+  .stats{display:flex; flex-wrap:wrap; gap:6pt}
+  .stat{border:1px solid #000 !important; background:#fff !important}
+  a{color:#000 !important; text-decoration:none}
+}
+
+table td.ltr { direction: ltr; white-space: nowrap; }
+
+/* ===== الموبايل: عرض متابعة مريح بدون تغيير شكل الكمبيوتر ===== */
+@media (max-width: 640px){
+  body{font-size:14px}
+  .topbar{padding:8px 10px; gap:8px}
+  .brand{font-size:15px}
+  .nav{gap:2px; flex-wrap:wrap; overflow:visible; padding-bottom:2px}
+  .nav a{padding:5px 7px; font-size:12.5px; white-space:nowrap}
+  .nav a.nav-admin{display:none}
+  .stats{grid-template-columns:repeat(2,1fr) !important}
+  .stats .stat{padding:8px}
+  .menu-title{display:none}
+  .container{margin:10px auto; padding:0 8px}
+  .card{padding:10px; border-radius:8px}
+  h1{font-size:17px}
+  h2{font-size:15px}
+  .toolbar,.form-grid{display:block}
+  .toolbar .field,.form-grid label{display:block; margin-bottom:8px; width:100%}
+  .toolbar input,.toolbar select,.form-grid input,.form-grid select{width:100%}
+  .btn{padding:9px 12px}
+  .btn.small{padding:7px 10px; font-size:13px}
+  html,body{max-width:100%; overflow-x:hidden}
+  .table-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch; max-width:100%}
+  .card{overflow-x:auto; max-width:100%}
+  table{font-size:12.5px}
+  .table-wrap table{min-width:640px}
+  th,td{padding:6px 6px; white-space:nowrap}
+  .cards{grid-template-columns:1fr !important}
+  form.inline{display:block}
+  form.inline input, form.inline select{width:100%; margin-bottom:4px}
+}
+
+/* جدول بيانات الموظف: عمود عناوين ثابت وعمود قيم بيلف جواه، عشان ما يحصلش تداخل */
+.facts{width:100%; max-width:820px; border-collapse:collapse; font-size:13.5px}
+.facts th{width:170px; min-width:130px; text-align:center; font-weight:400; color:var(--muted);
+          padding:6px 8px; vertical-align:top; white-space:nowrap; border-bottom:1px solid var(--line)}
+.facts td{padding:6px 8px; vertical-align:top; word-break:break-word; overflow-wrap:anywhere;
+          border-bottom:1px solid var(--line)}
+.facts tr:last-child th,.facts tr:last-child td{border-bottom:0}
+.facts tr.facts-group th{background:#f6f8fb; color:var(--navy); font-weight:600;
+                             width:auto; white-space:normal; padding:8px}
+.facts td.num{white-space:nowrap; direction:ltr; text-align:center}
+.adjust-line{margin:10px 0 0; padding:8px 10px; background:#f6f8fb; border:1px solid var(--line);
+             border-radius:8px; font-size:13.5px}
+@media (max-width:640px){ .facts th{width:110px; min-width:100px; white-space:normal} }
+
+/* المسارات وأسماء الملفات: تظهر دايمًا من الشمال لليمين وبترتيبها الصحيح */
+code, .path{direction:ltr; unicode-bidi:isolate; font-family:ui-monospace,Consolas,monospace;
+            font-size:12.5px; display:inline-block; background:#f3f5f9; border:1px solid var(--line);
+            border-radius:6px; padding:1px 6px; white-space:nowrap; max-width:100%;
+            overflow-wrap:anywhere}
+
+/* مكان الصورة الفاضي: النص بيلف جوه الصندوق والمسار بيتقسم على سطرين */
+.photo-empty{width:150px; min-height:180px; border:1px dashed var(--line); border-radius:8px;
+             display:flex; flex-direction:column; align-items:center; justify-content:center;
+             gap:6px; text-align:center; color:var(--muted); font-size:12px; padding:8px}
+.photo-empty .path{white-space:normal; word-break:break-all; font-size:10.5px; padding:1px 4px}
+
+/* معرض المرفقات: صورة كبيرة وواضحة، والاسم والحجم تحتها */
+.files-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.file-tile{border:1px solid #d8dbe2;border-radius:10px;padding:10px;background:#fff}
+.file-tile img{width:100%;max-height:320px;object-fit:contain;border-radius:8px;
+  background:#f5f7fb;border:1px solid #e3e7ef}
+.file-placeholder{display:flex;align-items:center;justify-content:center;height:160px;
+  border-radius:8px;background:#f5f7fb;border:1px dashed #c8d1e0;color:#5b6b85;
+  font-weight:700;text-decoration:none}
+.file-meta{margin-top:8px;font-size:13px}
+.file-name{font-weight:700;display:block;margin-bottom:2px;word-break:break-all}
+
+/* معرض الصور: صورة كبيرة في النص، أسهم للتنقل، وأرقام «١ من ٣» */
+.gallery{margin-bottom:14px}
+.gallery-stage{display:flex;align-items:center;gap:10px;justify-content:center}
+.gallery-stage img{max-width:100%;max-height:520px;object-fit:contain;border-radius:10px;
+  border:1px solid #d8dbe2;background:#f5f7fb}
+.gallery-nav{border:1px solid #c8d1e0;background:#fff;border-radius:50%;width:42px;height:42px;
+  font-size:22px;line-height:1;cursor:pointer;color:#1f3864;flex:0 0 auto}
+.gallery-nav:hover{background:#eef2fa}
+.gallery-info{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;
+  margin-top:10px;font-size:13px}
+.gallery-thumbs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.gallery-thumb{padding:0;border:2px solid transparent;border-radius:8px;background:none;cursor:pointer}
+.gallery-thumb img{width:78px;height:78px;object-fit:cover;border-radius:6px;border:1px solid #d8dbe2}
+.gallery-thumb.active{border-color:#1f3864}
+/* صفحة السجل: بيانات في ناحية وصورة السجل في ناحية بحجم ورقة A4 */
+.record-split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.record-main{min-width:0}
+.a4-frame{aspect-ratio:1/1.414;background:#f5f5f5;border:1px solid #d8d8d8;border-radius:8px;
+  overflow:hidden;display:flex;align-items:center;justify-content:center}
+.a4-image{width:100%;height:100%;object-fit:contain;background:#fff}
+.thumb-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumb{width:64px;height:88px;border:1px solid #d8d8d8;border-radius:6px;overflow:hidden;background:#fff}
+.thumb img{width:100%;height:100%;object-fit:cover}
+@media (max-width:1000px){.record-split{grid-template-columns:1fr}}
+
+/* ===== شاشات التقارير المضغوطة (قرار المستخدم ٢٠/١٢/٢٠٢٦: «صغّر الشاشة علشان أشوف وأنا ببحث») ===== */
+.compact h1{font-size:16.5px; margin:0 0 6px}
+.compact .card{padding:8px 10px; margin-bottom:8px; border-radius:8px}
+.compact .notice{font-size:12px; padding:5px 8px; margin-bottom:6px; border-radius:6px}
+.compact details.compact-more{margin:0 0 8px; font-size:12px; color:var(--muted)}
+.compact details.compact-more > summary{cursor:pointer; color:var(--navy); font-size:12px;
+  padding:2px 0; list-style:none}
+.compact details.compact-more > summary::-webkit-details-marker{display:none}
+.compact details.compact-more > summary::before{content:"▸ "}
+.compact details.compact-more[open] > summary::before{content:"▾ "}
+.compact details.compact-more .notice{margin-top:5px}
+.compact form.filters{display:grid; grid-template-columns:repeat(auto-fit,minmax(142px,1fr)) !important;
+  gap:5px !important; margin-bottom:6px !important}
+.compact form.filters label{font-size:10.5px; margin:0; line-height:1.2}
+.compact form.filters input,.compact form.filters select{padding:3px 6px; font-size:12px;
+  border-radius:5px}
+.compact form.filters .btn{padding:4px 10px; font-size:12px}
+.compact .toolbar{gap:6px; margin-bottom:6px}
+.compact .btn.small{padding:3px 8px; font-size:11.5px}
+.compact table{font-size:12px; table-layout:fixed}
+.compact th,.compact td{padding:3px 5px; line-height:1.35}
+.compact .table-wrap{max-height:calc(100vh - 205px)}
+.compact .table-wrap table th{min-width:0}
+.compact .table-wrap table td{max-width:none}
+.compact th{font-size:11.5px}
+.compact select.sarky-answer{min-width:0; padding:2px 3px; font-size:11.5px; width:100%}
+.compact input.sarky-answer-date{width:100% !important; padding:2px 3px; font-size:11.5px}
+.compact .row-update{display:grid; grid-template-columns:1fr 1fr; gap:3px; align-items:center}
+.compact .row-update .row-btns{grid-column:1/-1; display:flex; gap:3px; justify-content:flex-end}
+.compact .row-update .btn.small{padding:1px 6px; font-size:10.5px; white-space:nowrap}
+.compact .muted{font-size:11.5px}
+@media (max-width:900px){
+  .compact .table-wrap table{min-width:760px}
+}
+
+/* تلميح ⓘ لفقرة الشرح — صغير جنب المحتوى، والنص بيظهر بالضغط */
+.tip-btn{background:#e4ebf8; color:var(--navy); border:1px solid var(--line); border-radius:50%;
+  width:20px; height:20px; line-height:1; font-size:12px; cursor:pointer; padding:0;
+  font-weight:700; vertical-align:middle}
+.tip-btn:hover{background:#d3ddf2}
+
+/* جدول تفصيل صفوف البيان: ١٩ عمود — خط أصغر ولفّ ممنوع في العناوين، وسطر واحد لكل صف */
+.wide-table { font-size: 12px; }
+.wide-table th { white-space: nowrap; padding: 6px 5px; }
+.wide-table td { white-space: nowrap; padding: 5px; }
+.wide-table td.error-cell { white-space: normal; text-align: right; min-width: 240px;
+  position: sticky; left: 0; background: #fff; box-shadow: 4px 0 6px -4px rgba(0,0,0,.25); }
+.wide-table th:last-child { position: sticky; left: 0; background: #eef2f7; z-index: 2; }
+
+/* صف عنوان المجموعة في التقارير المجمّعة بالقسم (المعاملات) */
+.print-table tr.group-row td{font-weight:700; background:#eef3f9}
+@media print{
+  .print-table tr.group-row td{font-weight:700 !important; background:#eef3f9 !important;
+    border-top:2pt solid #000 !important;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact}
+}
+
+/* التقارير العريضة جدًا (٢٢ عمود): خط أصغر على الورق والأرقام ما تتقطعش */
+.print-table.wide{font-size:8pt}
+.print-table td.num{white-space:nowrap}
+@media print{
+  .print-table.wide{font-size:7pt}
+  .print-table.wide th{font-size:7.5pt}
+  .print-table td.num{white-space:nowrap !important}
+}
+
+/* التقارير العريضة: أعمدة بعرض محسوب من المحتوى، والخط يتصغّر على الورق */
+table.print-table.fixed{table-layout:fixed}
+@media print{
+  table.print-table.wide{font-size:7pt !important}
+  table.print-table.wide th{font-size:7.5pt !important}
+  table.print-table td.num{white-space:nowrap !important; word-break:keep-all !important;
+    overflow-wrap:normal !important}
+}
+
+/* رأس عمود يقبل الترتيب: مؤشر واضح للعمود والاتجاه */
+th.sortable{cursor:pointer; user-select:none}
+th.sortable:hover{background:#dde7f7}
+th.sorted-asc,th.sorted-desc{background:#cfdcf3}
+th .sort-mark{font-size:11px; margin-inline-start:4px; color:var(--navy)}
